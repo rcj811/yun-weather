@@ -72,6 +72,25 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
     Box(modifier.clipToBounds()) {
         if (glassAmount > 0f) {
             GlassRainView(scene.night || scene == Scene.THUNDER, glassAmount, animate, time, Modifier.fillMaxSize())
+        } else if (scene.back != 0) {
+            // photographic layers: sky, drifting clouds, foreground
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val t = time.floatValue
+                val z = 1.03f + 0.02f * sin(t * 2f * PI.toFloat() / 40f)
+                scaleX = z; scaleY = z
+            }) {
+                Image(painterResource(scene.back), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Image(
+                    painterResource(scene.clouds), null,
+                    Modifier.fillMaxSize().graphicsLayer {
+                        val t = time.floatValue
+                        translationX = size.width * 0.035f * sin(t * 2f * PI.toFloat() / 150f)
+                        scaleX = 1.06f; scaleY = 1.06f
+                    },
+                    contentScale = ContentScale.Crop,
+                )
+                Image(painterResource(scene.front), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
         } else Image(
             painter = painterResource(scene.hero),
             contentDescription = null,
@@ -88,27 +107,31 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
         Canvas(Modifier.fillMaxSize()) {
             val t = time.floatValue
             // where the photo's sun sits on screen (image is 1080x1440, cropped to fill)
-            val sc = max(size.width / 1080f, size.height / 1440f)
-            val dw = 1080f * sc
-            val dh = 1440f * sc
+            val tall = scene == Scene.THUNDER || scene == Scene.SNOW   // older 1080x1440 pictures
+            val iw = if (tall) 1080f else 1600f
+            val ih = if (tall) 1440f else 1600f
+            val sc = max(size.width / iw, size.height / ih)
+            val dw = iw * sc
+            val dh = ih * sc
             val sun = Offset((size.width - dw) / 2 + scene.sunX * dw, (size.height - dh) / 2 + scene.sunY * dh)
             for (an in anims) when (an) {
-                Anim.SUN -> drawSun(sun, t, Color(scene.accent))
+                Anim.SUN -> drawSun(sun, t, Color(scene.accent), rays = scene.back == 0 && scene != Scene.CLEAR_DUSK)
                 Anim.STARS -> drawStars(stars, t)
-                Anim.CLOUDS -> if (glassAmount == 0f) drawBlobs(blobs, t, if (scene.night) 0.05f else 0.10f)
+                Anim.CLOUDS -> if (glassAmount == 0f && scene.back == 0) drawBlobs(blobs, t, if (scene.night) 0.05f else 0.10f)
                 Anim.FOG -> drawFog(blobs, t)
                 Anim.DRIZZLE -> drawRain(rain, t, 40, 0.35f, 0.28f, slant = 0.04f)
                 Anim.RAIN -> drawRain(rain, t, 70, 0.5f, 0.40f, slant = 0.05f)
                 Anim.HEAVY_RAIN -> drawRain(rain, t, 130, 0.7f, 0.50f, slant = 0.08f)
                 Anim.SNOW -> drawSnow(snow, t)
                 Anim.THUNDER -> drawThunder(t)
+                Anim.GLITTER -> drawGlitter(sun, (size.height - dh) / 2 + 0.665f * dh, t)
                 Anim.STORM -> { drawRain(rain, t, 180, 1.1f, 0.6f, slant = 0.55f); drawBlobs(blobs, t * 6f, 0.07f) }
             }
         }
     }
 }
 
-private fun DrawScope.drawSun(c: Offset, t: Float, accent: Color) {
+private fun DrawScope.drawSun(c: Offset, t: Float, accent: Color, rays: Boolean = true) {
     val pulse = 0.5f + 0.5f * sin(t * 1.3f)
     val w = size.width
     drawCircle(
@@ -119,6 +142,7 @@ private fun DrawScope.drawSun(c: Offset, t: Float, accent: Color) {
         Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f + 0.15f * pulse), Color.Transparent), c, w * 0.16f),
         radius = w * 0.16f, center = c,
     )
+    if (!rays) return
     // slowly turning light rays
     rotate(t * 4f, c) {
         val rays = 12
@@ -271,4 +295,20 @@ private fun DrawScope.drawThunder(t: Float) {
     drawPath(path, Color(0xFFB9B0FF).copy(alpha = a * 0.35f), style = Stroke(9f * density, cap = StrokeCap.Round))
     drawPath(path, Color.White.copy(alpha = a), style = Stroke(2.2f * density, cap = StrokeCap.Round))
     drawPath(branch, Color.White.copy(alpha = a * 0.7f), style = Stroke(1.2f * density, cap = StrokeCap.Round))
+}
+
+/** 夕陽在海面上的波光 */
+private fun DrawScope.drawGlitter(sun: Offset, horizonY: Float, t: Float) {
+    val frame = floor(t * 5f).toInt()
+    val r = Random(frame)
+    val h = size.height - horizonY
+    for (i in 0 until 70) {
+        val k = r.nextFloat()
+        val tt = k * k
+        val y = horizonY + 3f * density + tt * h
+        val x = sun.x + (r.nextFloat() + r.nextFloat() + r.nextFloat() - 1.5f) * (10f + 90f * tt) * density
+        val w = (3f + 9f * tt) * density
+        val a = 0.25f + 0.55f * r.nextFloat()
+        drawLine(Color(0xFFFFD79A).copy(alpha = a), Offset(x - w, y), Offset(x + w, y), strokeWidth = (1f + 1.5f * tt) * density, cap = StrokeCap.Round)
+    }
 }

@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 
 enum class Kind { CLEAR, MOSTLY_CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW }
 
-enum class Anim { SUN, STARS, CLOUDS, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW, STORM }
+enum class Anim { SUN, STARS, CLOUDS, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW, STORM, GLITTER }
 
 /** 每種天氣的背景場景：圖片、太陽/月亮位置、動畫、配色 */
 enum class Scene(
@@ -22,14 +22,18 @@ enum class Scene(
     val night: Boolean,
     val bg: Long,
     val accent: Long,
+    /** 分層場景（天空／雲／前景），雲那層會慢慢飄；0 = 只有單張圖 */
+    val back: Int = 0,
+    val clouds: Int = 0,
+    val front: Int = 0,
 ) {
-    CLEAR_DAY(R.drawable.scene_clear_day, R.drawable.wscene_clear_day, 0.74f, 0.20f, true, false, 0xFF0D1F33, 0xFFFFC857),
-    CLEAR_DUSK(R.drawable.scene_clear_dusk, R.drawable.wscene_clear_dusk, 0.30f, 0.62f, true, false, 0xFF1C1422, 0xFFFF9D4D),
-    CLEAR_NIGHT(R.drawable.scene_clear_night, R.drawable.wscene_clear_night, 0.72f, 0.18f, false, true, 0xFF060A15, 0xFFB9C8FF),
-    PARTLY_DAY(R.drawable.scene_partly_day, R.drawable.wscene_partly_day, 0.24f, 0.17f, true, false, 0xFF0F2134, 0xFFFFD27A),
-    PARTLY_NIGHT(R.drawable.scene_partly_night, R.drawable.wscene_partly_night, 0.30f, 0.16f, false, true, 0xFF070B17, 0xFFB9C8FF),
-    CLOUDY_DAY(R.drawable.scene_cloudy_day, R.drawable.wscene_cloudy_day, 0.5f, 0.1f, false, false, 0xFF171C23, 0xFFC9D3DE),
-    CLOUDY_NIGHT(R.drawable.scene_cloudy_night, R.drawable.wscene_cloudy_night, 0.5f, 0.1f, false, true, 0xFF080B12, 0xFF97A6C2),
+    CLEAR_DAY(R.drawable.scene_clear_day, R.drawable.wscene_clear_day, 0.66f, 0.27f, true, false, 0xFF0D1F33, 0xFFFFE6B0, R.drawable.layer_clear_day_back, R.drawable.layer_clear_day_clouds, R.drawable.layer_clear_day_front),
+    CLEAR_DUSK(R.drawable.scene_clear_dusk, R.drawable.wscene_clear_dusk, 0.52f, 0.55f, true, false, 0xFF1C1208, 0xFFFF9D4D),
+    CLEAR_NIGHT(R.drawable.scene_clear_night, R.drawable.wscene_clear_night, 0.72f, 0.18f, false, true, 0xFF04060C, 0xFFB9C8FF, R.drawable.layer_clear_night_back, R.drawable.layer_clear_night_clouds, R.drawable.layer_clear_night_front),
+    PARTLY_DAY(R.drawable.scene_partly_day, R.drawable.wscene_partly_day, 0.30f, 0.22f, true, false, 0xFF0F2134, 0xFFFFE6B0, R.drawable.layer_partly_day_back, R.drawable.layer_partly_day_clouds, R.drawable.layer_partly_day_front),
+    PARTLY_NIGHT(R.drawable.scene_partly_night, R.drawable.wscene_partly_night, 0.42f, 0.24f, false, true, 0xFF0B0812, 0xFFD9C8FF, R.drawable.layer_partly_night_back, R.drawable.layer_partly_night_clouds, R.drawable.layer_partly_night_front),
+    CLOUDY_DAY(R.drawable.scene_cloudy_day, R.drawable.wscene_cloudy_day, 0.5f, 0.1f, false, false, 0xFF15181D, 0xFFC9D3DE, R.drawable.layer_cloudy_day_back, R.drawable.layer_cloudy_day_clouds, R.drawable.layer_cloudy_day_front),
+    CLOUDY_NIGHT(R.drawable.scene_cloudy_night, R.drawable.wscene_cloudy_night, 0.5f, 0.1f, false, true, 0xFF080A10, 0xFF97A6C2, R.drawable.layer_cloudy_night_back, R.drawable.layer_cloudy_night_clouds, R.drawable.layer_cloudy_night_front),
     FOG(R.drawable.scene_fog, R.drawable.wscene_fog, 0.5f, 0.1f, false, false, 0xFF1B2024, 0xFFD5DCE2),
     RAIN_DAY(R.drawable.scene_rain_day, R.drawable.wscene_rain_day, 0.5f, 0.1f, false, false, 0xFF12171E, 0xFF8EC5FF),
     RAIN_NIGHT(R.drawable.scene_rain_night, R.drawable.wscene_rain_night, 0.5f, 0.1f, false, true, 0xFF06080D, 0xFF7FB2F0),
@@ -120,6 +124,7 @@ object WeatherInfo {
         val l = mutableListOf<Anim>()
         if (scene == Scene.TYPHOON) return listOf(Anim.HEAVY_RAIN, Anim.STORM)
         if (scene.hasSun) l.add(Anim.SUN)
+        if (scene == Scene.CLEAR_DUSK) l.add(Anim.GLITTER)
         if (scene == Scene.CLEAR_NIGHT || scene == Scene.PARTLY_NIGHT) l.add(Anim.STARS)
         when (kind(code)) {
             Kind.PARTLY, Kind.MOSTLY_CLEAR, Kind.CLOUDY -> l.add(Anim.CLOUDS)
@@ -148,10 +153,14 @@ object WeatherInfo {
 
     /** 桌面小工具動畫畫格組 */
     fun widgetSet(scene: Scene, code: Int): String = when (scene) {
-        Scene.CLEAR_DAY, Scene.CLEAR_DUSK -> "sun"
-        Scene.CLEAR_NIGHT, Scene.PARTLY_NIGHT -> "night"
+        Scene.CLEAR_DAY -> "sun"
+        Scene.CLEAR_DUSK -> "dusk"
+        Scene.CLEAR_NIGHT -> "night"
+        Scene.PARTLY_NIGHT -> "nightp"
         Scene.PARTLY_DAY -> "partly"
-        Scene.CLOUDY_DAY, Scene.CLOUDY_NIGHT, Scene.FOG, Scene.SNOW -> "cloudy"
+        Scene.CLOUDY_DAY, Scene.SNOW -> "cloudy"
+        Scene.CLOUDY_NIGHT -> "cloudyn"
+        Scene.FOG -> "fog"
         Scene.RAIN_DAY -> if (kind(code) == Kind.HEAVY_RAIN) "heavy" else "rain"
         Scene.RAIN_NIGHT -> "heavy"
         Scene.THUNDER -> "thunder"
