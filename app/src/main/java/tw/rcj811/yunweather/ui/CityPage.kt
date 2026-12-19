@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -377,7 +378,9 @@ private fun SunMoonCard(w: Weather, accent: Color) {
                 drawCircle(Color(0xFF2A3348), r, c)
                 drawCircle(Color(0xFFF4EBD0), r, c)
                 val off = if (phase <= 0.5) (-2 * r * (phase * 2)).toFloat() else (2 * r * (1 - (phase - 0.5) * 2)).toFloat()
-                drawCircle(Color(0xFF232B3E), r * 1.02f, Offset(c.x + off, c.y))
+                clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }) {
+                    drawCircle(Color(0xFF232B3E), r * 1.02f, Offset(c.x + off, c.y))
+                }
                 drawCircle(Color.White.copy(alpha = 0.15f), r, c, style = Stroke(1.dp.toPx()))
             }
             Column(Modifier.padding(start = 14.dp)) {

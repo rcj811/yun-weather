@@ -47,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import tw.rcj811.yunweather.data.AppSettings
 import tw.rcj811.yunweather.data.Scene
@@ -143,6 +145,10 @@ private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, onCi
                 refreshing = vm.refreshing, onRefresh = { vm.refresh() },
             )
         }
+        Box(
+            Modifier.fillMaxWidth().height(110.dp)
+                .background(Brush.verticalGradient(listOf(bg.copy(alpha = 0.85f), bg.copy(alpha = 0.5f), Color.Transparent)))
+        )
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

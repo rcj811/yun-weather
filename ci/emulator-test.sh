@@ -19,7 +19,7 @@ for i in 2 3 4 5 6; do adb shell input swipe 540 1900 540 700 500; sleep 2; shot
 
 for s in RAIN_DAY THUNDER SNOW CLEAR_DAY CLEAR_NIGHT CLEAR_DUSK PARTLY_DAY FOG CLOUDY_DAY RAIN_NIGHT; do
   start --es screen main --es scene $s
-  sleep 7
+  sleep 11
   shot "10_${s}_a"
   sleep 0.5
   shot "10_${s}_b"
@@ -29,8 +29,8 @@ start --es screen widgets
 sleep 6
 shot 20_widgets_a
 adb shell input swipe 540 1900 540 600 500; sleep 2; shot 20_widgets_b
-start --es screen settings; sleep 4; shot 30_settings
-start --es screen cities; sleep 4; shot 31_cities
+start --es screen settings; sleep 9; shot 30_settings
+start --es screen cities; sleep 9; shot 31_cities
 
 # 實際跑一次背景更新工作（含小工具更新）
 adb shell cmd jobscheduler run -f $PKG 0 || true

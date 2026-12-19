@@ -13,6 +13,9 @@ object Repository {
         if (!store.useGps || !LocationHelper.hasPermission(ctx)) return false
         val loc = LocationHelper.current(ctx) ?: return false
         val name = LocationHelper.placeName(ctx, loc.latitude, loc.longitude)
+            ?: TaiwanCities.all.minByOrNull {
+                val dl = it.lat - loc.latitude; val dn = it.lon - loc.longitude; dl * dl + dn * dn
+            }?.name
         store.setGps(loc.latitude, loc.longitude, name)
         return true
     }
