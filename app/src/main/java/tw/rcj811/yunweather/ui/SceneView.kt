@@ -63,8 +63,16 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
     val stars = remember { Particles(41, 80) }
     val blobs = remember { Particles(53, 7) }
 
+    val glassAmount = when {
+        Anim.HEAVY_RAIN in anims -> 1.5f
+        Anim.RAIN in anims -> 1.0f
+        Anim.DRIZZLE in anims -> 0.55f
+        else -> 0f
+    }
     Box(modifier.clipToBounds()) {
-        Image(
+        if (glassAmount > 0f) {
+            GlassRainView(scene.night || scene == Scene.THUNDER, glassAmount, animate, time, Modifier.fillMaxSize())
+        } else Image(
             painter = painterResource(scene.hero),
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -87,11 +95,10 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
             for (an in anims) when (an) {
                 Anim.SUN -> drawSun(sun, t, Color(scene.accent))
                 Anim.STARS -> drawStars(stars, t)
-                Anim.CLOUDS -> drawBlobs(blobs, t, if (scene.night) 0.05f else 0.10f)
+                Anim.CLOUDS -> if (glassAmount == 0f) drawBlobs(blobs, t, if (scene.night) 0.05f else 0.10f)
                 Anim.FOG -> drawFog(blobs, t)
-                Anim.DRIZZLE -> { drawRain(rain, t, 160, 0.55f, 0.6f); drawGlass(glass, t, 8) }
-                Anim.RAIN -> { drawRain(rain, t, 260, 1f, 1f); drawGlass(glass, t, 12) }
-                Anim.HEAVY_RAIN -> { drawRain(rain, t, 420, 1.35f, 1.3f); drawGlass(glass, t, 16) }
+                Anim.DRIZZLE, Anim.RAIN -> {}
+                Anim.HEAVY_RAIN -> drawRain(rain, t, 140, 1.4f, 0.35f) // faint rain beyond the glass
                 Anim.SNOW -> drawSnow(snow, t)
                 Anim.THUNDER -> drawThunder(t)
             }
