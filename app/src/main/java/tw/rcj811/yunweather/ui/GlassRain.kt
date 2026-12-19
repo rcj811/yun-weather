@@ -44,7 +44,7 @@ float4 layer(float2 p, float cell, float seed, inout float rad) {
     float r2 = hash(col * 3.73 + seed * 9.2);
     float R = cell * (0.13 + 0.12 * r1);
     float travel = res.y + 8.0 * R + 420.0 * dp;
-    float speed = (0.05 + 0.09 * r2) * res.y * (0.7 + 0.3 * amount);
+    float speed = (0.022 + 0.045 * r2) * res.y * (0.7 + 0.3 * amount);
     float period = travel / speed;
     float ph = fract((time + r1 * period * 3.0) / period);
     // stick-slip motion: drops pause, then slide

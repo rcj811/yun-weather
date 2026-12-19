@@ -97,12 +97,12 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
                 Anim.STARS -> drawStars(stars, t)
                 Anim.CLOUDS -> if (glassAmount == 0f) drawBlobs(blobs, t, if (scene.night) 0.05f else 0.10f)
                 Anim.FOG -> drawFog(blobs, t)
-                Anim.DRIZZLE -> drawRain(rain, t, 60, 0.8f, 0.35f, slant = 0.06f)
-                Anim.RAIN -> drawRain(rain, t, 110, 1.2f, 0.55f, slant = 0.08f)
-                Anim.HEAVY_RAIN -> drawRain(rain, t, 210, 1.5f, 0.7f, slant = 0.12f)
+                Anim.DRIZZLE -> drawRain(rain, t, 40, 0.35f, 0.28f, slant = 0.04f)
+                Anim.RAIN -> drawRain(rain, t, 70, 0.5f, 0.40f, slant = 0.05f)
+                Anim.HEAVY_RAIN -> drawRain(rain, t, 130, 0.7f, 0.50f, slant = 0.08f)
                 Anim.SNOW -> drawSnow(snow, t)
                 Anim.THUNDER -> drawThunder(t)
-                Anim.STORM -> { drawRain(rain, t, 260, 2.0f, 0.8f, slant = 0.65f); drawBlobs(blobs, t * 6f, 0.07f) }
+                Anim.STORM -> { drawRain(rain, t, 180, 1.1f, 0.6f, slant = 0.55f); drawBlobs(blobs, t * 6f, 0.07f) }
             }
         }
     }
@@ -187,7 +187,7 @@ private fun DrawScope.drawFog(p: Particles, t: Float) {
 
 private fun DrawScope.drawRain(p: Particles, t: Float, count: Int, speedK: Float, alphaK: Float, slant: Float = 0.18f) {
     val h = size.height
-    val gust = sin(t * 0.7f) * 0.06f + sin(t * 1.9f) * 0.03f
+    val gust = sin(t * 0.35f) * 0.04f + sin(t * 0.9f) * 0.015f
     for (i in 0 until minOf(count, p.size)) {
         val z = p.c[i]                                   // depth: 0 far, 1 near
         val near = z > 0.85f
