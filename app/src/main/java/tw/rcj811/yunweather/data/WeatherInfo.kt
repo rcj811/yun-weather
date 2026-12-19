@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 
 enum class Kind { CLEAR, MOSTLY_CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW }
 
-enum class Anim { SUN, STARS, CLOUDS, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW, STORM, GLITTER }
+enum class Anim { SUN, STARS, CLOUDS, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW, STORM, GLITTER, LIGHT_RAIN }
 
 /** 每種天氣的背景場景：圖片、太陽/月亮位置、動畫、配色 */
 enum class Scene(
@@ -37,7 +37,7 @@ enum class Scene(
     FOG(R.drawable.scene_fog, R.drawable.wscene_fog, 0.5f, 0.1f, false, false, 0xFF1B2024, 0xFFD5DCE2),
     RAIN_DAY(R.drawable.scene_rain_day, R.drawable.wscene_rain_day, 0.5f, 0.1f, false, false, 0xFF12171E, 0xFF8EC5FF),
     RAIN_NIGHT(R.drawable.scene_rain_night, R.drawable.wscene_rain_night, 0.5f, 0.1f, false, true, 0xFF06080D, 0xFF7FB2F0),
-    THUNDER(R.drawable.scene_thunder, R.drawable.wscene_thunder, 0.5f, 0.1f, false, false, 0xFF110F1C, 0xFFC7B8FF),
+    THUNDER(R.drawable.scene_thunder_dark, R.drawable.wscene_thunder, 0.5f, 0.1f, false, false, 0xFF110F1C, 0xFFC7B8FF),
     SNOW(R.drawable.scene_snow, R.drawable.wscene_snow, 0.5f, 0.1f, false, false, 0xFF19222C, 0xFFE6F0FA),
     TYPHOON(R.drawable.scene_thunder, R.drawable.wscene_rain_night, 0.5f, 0.1f, false, true, 0xFF07090F, 0xFF9EC9FF),
 }
@@ -132,8 +132,8 @@ object WeatherInfo {
             Kind.DRIZZLE -> { l.add(Anim.CLOUDS); l.add(Anim.DRIZZLE) }
             Kind.RAIN -> { l.add(Anim.CLOUDS); l.add(Anim.RAIN) }
             Kind.HEAVY_RAIN -> { l.add(Anim.CLOUDS); l.add(Anim.HEAVY_RAIN) }
-            Kind.THUNDER -> { l.add(Anim.CLOUDS); l.add(Anim.RAIN); l.add(Anim.THUNDER) }
-            Kind.SNOW -> { l.add(Anim.CLOUDS); l.add(Anim.SNOW) }
+            Kind.THUNDER -> { l.add(Anim.LIGHT_RAIN); l.add(Anim.THUNDER) }
+            Kind.SNOW -> l.add(Anim.SNOW)
             Kind.CLEAR -> {}
         }
         return l
@@ -158,7 +158,8 @@ object WeatherInfo {
         Scene.CLEAR_NIGHT -> "night"
         Scene.PARTLY_NIGHT -> "nightp"
         Scene.PARTLY_DAY -> "partly"
-        Scene.CLOUDY_DAY, Scene.SNOW -> "cloudy"
+        Scene.CLOUDY_DAY -> "cloudy"
+        Scene.SNOW -> "snow"
         Scene.CLOUDY_NIGHT -> "cloudyn"
         Scene.FOG -> "fog"
         Scene.RAIN_DAY -> if (kind(code) == Kind.HEAVY_RAIN) "heavy" else "rain"

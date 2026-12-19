@@ -17,12 +17,13 @@ sleep 25
 shot 01_main
 for i in 2 3 4 5 6; do adb shell input swipe 540 1900 540 700 500; sleep 2; shot 0${i}_scroll; done
 
-for s in CLEAR_DAY PARTLY_DAY CLOUDY_DAY CLEAR_NIGHT PARTLY_NIGHT CLOUDY_NIGHT CLEAR_DUSK FOG RAIN_DAY TYPHOON; do
+for s in THUNDER SNOW CLEAR_DAY PARTLY_DAY CLEAR_NIGHT CLEAR_DUSK FOG RAIN_DAY; do
   start --es screen main --es scene $s
   sleep 11
   shot "10_${s}_a"
   sleep 0.5
   shot "10_${s}_b"
+  if [ "$s" = THUNDER ]; then for k in 1 2 3 4 5 6; do sleep 0.8; shot "10_THUNDER_f$k"; done; fi
 done
 
 start --es screen widgets

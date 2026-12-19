@@ -107,9 +107,8 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
         Canvas(Modifier.fillMaxSize()) {
             val t = time.floatValue
             // where the photo's sun sits on screen (image is 1080x1440, cropped to fill)
-            val tall = scene == Scene.THUNDER || scene == Scene.SNOW   // older 1080x1440 pictures
-            val iw = if (tall) 1080f else 1600f
-            val ih = if (tall) 1440f else 1600f
+            val iw = 1600f
+            val ih = 1600f
             val sc = max(size.width / iw, size.height / ih)
             val dw = iw * sc
             val dh = ih * sc
@@ -124,6 +123,7 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
                 Anim.HEAVY_RAIN -> drawRain(rain, t, 130, 0.7f, 0.50f, slant = 0.08f)
                 Anim.SNOW -> drawSnow(snow, t)
                 Anim.THUNDER -> drawThunder(t)
+                Anim.LIGHT_RAIN -> drawRain(rain, t, 70, 0.6f, 0.35f, slant = 0.06f)
                 Anim.GLITTER -> drawGlitter(sun, (size.height - dh) / 2 + 0.665f * dh, t)
                 Anim.STORM -> { drawRain(rain, t, 180, 1.1f, 0.6f, slant = 0.55f); drawBlobs(blobs, t * 6f, 0.07f) }
             }
@@ -257,44 +257,99 @@ private fun DrawScope.drawGlass(p: Particles, t: Float, count: Int) {
 
 private fun DrawScope.drawSnow(p: Particles, t: Float) {
     for (i in 0 until p.size) {
-        val v = 0.035f + p.a[i] * 0.06f
-        val y = ((p.y[i] + t * v) % 1.1f - 0.05f) * size.height
-        val x = (p.x[i] + 0.03f * sin(t * (0.5f + p.b[i]) + i)) * size.width
-        val r = (1.2f + p.c[i] * 3.2f) * density
-        drawCircle(Color.White.copy(alpha = 0.55f + 0.4f * p.c[i]), r, Offset(x, y))
+        val z = p.c[i]                         // depth: 0 far .. 1 near
+        val v = 0.02f + z * 0.05f + p.a[i] * 0.015f
+        val cyc = p.y[i] + t * v
+        val y = ((cyc - floor(cyc)) * 1.1f - 0.05f) * size.height
+        val x = ((p.x[i] + floor(cyc) * 0.37f) % 1f + 0.025f * sin(t * (0.3f + p.b[i] * 0.5f) + i)) * size.width
+        val c = Offset(x, y)
+        if (z > 0.93f) {
+            // big, out-of-focus flake close to the lens
+            val r = (6f + 8f * p.b[i]) * density
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.18f), Color.Transparent), c, r), r, c)
+        } else {
+            val r = (0.8f + z * z * 2.8f) * density
+            drawCircle(Color.White.copy(alpha = 0.45f + 0.5f * z), r, c)
+        }
     }
 }
 
+private fun boltPath(path: Path, x1: Float, y1: Float, x2: Float, y2: Float, disp0: Float, r: Random, depth: Int, branches: MutableList<FloatArray>) {
+    var xs = floatArrayOf(x1, x2)
+    var ys = floatArrayOf(y1, y2)
+    var disp = disp0
+    repeat(6) {
+        val n = xs.size
+        val nx = FloatArray(n * 2 - 1)
+        val ny = FloatArray(n * 2 - 1)
+        for (i in 0 until n - 1) {
+            nx[2 * i] = xs[i]; ny[2 * i] = ys[i]
+            val mx = (xs[i] + xs[i + 1]) / 2
+            val my = (ys[i] + ys[i + 1]) / 2
+            val dx = -(ys[i + 1] - ys[i]); val dy = xs[i + 1] - xs[i]
+            val l = kotlin.math.sqrt(dx * dx + dy * dy) + 1e-3f
+            val o = (r.nextFloat() - 0.5f) * disp
+            nx[2 * i + 1] = mx + dx / l * o; ny[2 * i + 1] = my + dy / l * o
+        }
+        nx[nx.size - 1] = xs[n - 1]; ny[ny.size - 1] = ys[n - 1]
+        xs = nx; ys = ny; disp *= 0.55f
+    }
+    path.moveTo(xs[0], ys[0])
+    for (i in 1 until xs.size) path.lineTo(xs[i], ys[i])
+    if (depth < 2) {
+        val count = if (depth == 0) 2 + r.nextInt(3) else r.nextInt(2)
+        repeat(count) {
+            val i = xs.size / 6 + r.nextInt(xs.size * 2 / 3)
+            val ang = kotlin.math.atan2(y2 - y1, x2 - x1) + (r.nextFloat() - 0.5f) * 1.6f
+            val len = kotlin.math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) * (0.25f + r.nextFloat() * 0.3f)
+            branches.add(floatArrayOf(xs[i], ys[i], xs[i] + kotlin.math.cos(ang) * len, ys[i] + kotlin.math.sin(ang) * len, (depth + 1).toFloat()))
+        }
+    }
+}
+
+/** 雷雨：每隔幾秒一道會分岔的閃電，照亮雲層 */
 private fun DrawScope.drawThunder(t: Float) {
-    val period = 6.5f
+    val period = 5.5f
     val cycle = floor(t / period).toInt()
     val ph = t - cycle * period
     val flash = when {
-        ph < 0.12f -> 0.5f * (1 - ph / 0.12f)
-        ph in 0.22f..0.34f -> 0.3f * (1 - (ph - 0.22f) / 0.12f)
+        ph < 0.10f -> 1f - ph / 0.10f * 0.3f
+        ph < 0.18f -> 0.35f
+        ph < 0.30f -> 0.9f * (1 - (ph - 0.18f) / 0.12f)
+        ph < 0.75f -> 0.25f * (1 - (ph - 0.30f) / 0.45f)
         else -> 0f
     }
     if (flash <= 0f) return
-    drawRect(Color(0xFFE8E6FF).copy(alpha = flash * 0.6f), size = Size(size.width, size.height))
     val r = Random(cycle * 7919 + 3)
-    var x = size.width * (0.25f + r.nextFloat() * 0.5f)
-    var y = 0f
-    val path = Path().apply { moveTo(x, y) }
-    val branch = Path()
-    val endY = size.height * (0.45f + r.nextFloat() * 0.15f)
-    while (y < endY) {
-        x += (r.nextFloat() - 0.5f) * 40f * density
-        y += (8f + r.nextFloat() * 18f) * density
-        path.lineTo(x, y)
-        if (r.nextFloat() < 0.12f) {
-            branch.moveTo(x, y)
-            branch.lineTo(x + (r.nextFloat() - 0.5f) * 60f * density, y + 40f * density)
+    val bolts = 1 + r.nextInt(2)
+    val tint = Color(0xFFB8C4FF)
+    for (b in 0 until bolts) {
+        val x1 = size.width * (0.15f + r.nextFloat() * 0.7f)
+        val y1 = size.height * (0.30f + r.nextFloat() * 0.12f)
+        val x2 = x1 + (r.nextFloat() - 0.5f) * size.width * 0.3f
+        val y2 = size.height * (0.92f + r.nextFloat() * 0.06f)
+        // light inside the clouds around the bolt
+        val c = Offset((x1 + x2) / 2, (y1 + y2) / 2)
+        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.45f * flash), Color.Transparent), c, size.width * 0.6f), size.width * 0.6f, c)
+        val main = Path()
+        val branches = mutableListOf<FloatArray>()
+        boltPath(main, x1, y1, x2, y2, (y2 - y1) * 0.22f, r, 0, branches)
+        val small = Path()
+        var k = 0
+        while (k < branches.size) {
+            val br = branches[k]
+            boltPath(small, br[0], br[1], br[2], br[3], (br[3] - br[1]).coerceAtLeast(20f) * 0.25f, r, br[4].toInt(), branches)
+            k++
+            if (k > 12) break
         }
+        val a = flash.coerceAtMost(1f)
+        drawPath(main, tint.copy(alpha = a * 0.25f), style = Stroke(16f * density, cap = StrokeCap.Round))
+        drawPath(main, tint.copy(alpha = a * 0.5f), style = Stroke(6f * density, cap = StrokeCap.Round))
+        drawPath(main, Color.White.copy(alpha = a), style = Stroke(2.2f * density, cap = StrokeCap.Round))
+        drawPath(small, tint.copy(alpha = a * 0.35f), style = Stroke(4f * density, cap = StrokeCap.Round))
+        drawPath(small, Color.White.copy(alpha = a * 0.85f), style = Stroke(1.1f * density, cap = StrokeCap.Round))
     }
-    val a = (flash * 2f).coerceAtMost(1f)
-    drawPath(path, Color(0xFFB9B0FF).copy(alpha = a * 0.35f), style = Stroke(9f * density, cap = StrokeCap.Round))
-    drawPath(path, Color.White.copy(alpha = a), style = Stroke(2.2f * density, cap = StrokeCap.Round))
-    drawPath(branch, Color.White.copy(alpha = a * 0.7f), style = Stroke(1.2f * density, cap = StrokeCap.Round))
+    drawRect(tint.copy(alpha = 0.12f * flash), size = Size(size.width, size.height))
 }
 
 /** 夕陽在海面上的波光 */
