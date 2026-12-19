@@ -220,6 +220,23 @@ fun SettingsScreen(onBack: () -> Unit, onWidgets: () -> Unit, onRequestNotify: (
             Section("顯示")
             SwitchRow("動態圖卡", "下雨、下雪、陽光等動畫（關閉可省電）", anim) { anim = it; s.animations = it }
             Section("桌面小工具")
+            var wscale by remember { mutableStateOf(s.widgetScale) }
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text("小工具字體大小", color = Color.White, fontSize = 16.sp)
+                Text("字也會跟著小工具拉大而自動變大", color = Soft, fontSize = 12.sp)
+                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("小" to 0.85f, "標準" to 1.0f, "大" to 1.2f, "特大" to 1.45f).forEach { (label, v) ->
+                        val sel = kotlin.math.abs(wscale - v) < 0.01f
+                        Text(
+                            label, color = if (sel) Color(0xFF0B1220) else Color.White, fontSize = 15.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(20.dp))
+                                .background(if (sel) Color(0xFF8EC5FF) else Color.White.copy(alpha = 0.08f))
+                                .clickable { wscale = v; s.widgetScale = v; WidgetUpdater.updateAll(ctx) }
+                                .padding(horizontal = 18.dp, vertical = 9.dp),
+                        )
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth().clickable(onClick = onWidgets).padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Column {
                     Text("預覽小工具", color = Color.White, fontSize = 16.sp)
@@ -266,7 +283,7 @@ fun WidgetPreviewScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                         update = { frame ->
                             frame.removeAllViews()
-                            val rv = WidgetUpdater.buildFor(ctx, i)
+                            val rv = WidgetUpdater.buildFor(ctx, i, wdp.toFloat(), hdp.toFloat())
                             frame.addView(rv.apply(ctx, frame))
                         },
                     )

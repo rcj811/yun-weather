@@ -101,6 +101,7 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
                 Anim.HEAVY_RAIN -> drawRain(rain, t, 140, 1.4f, 0.35f) // faint rain beyond the glass
                 Anim.SNOW -> drawSnow(snow, t)
                 Anim.THUNDER -> drawThunder(t)
+                Anim.STORM -> { drawRain(rain, t, 300, 2.0f, 0.7f, slant = 0.9f); drawBlobs(blobs, t * 6f, 0.07f) }
             }
         }
     }
@@ -183,15 +184,14 @@ private fun DrawScope.drawFog(p: Particles, t: Float) {
     }
 }
 
-private fun DrawScope.drawRain(p: Particles, t: Float, count: Int, speedK: Float, alphaK: Float) {
+private fun DrawScope.drawRain(p: Particles, t: Float, count: Int, speedK: Float, alphaK: Float, slant: Float = 0.18f) {
     val h = size.height
-    val slant = 0.18f
     for (i in 0 until minOf(count, p.size)) {
         val near = p.c[i] > 0.7f
         val speed = (if (near) 1.6f else 0.9f + p.a[i] * 0.5f) * speedK
         val len = (if (near) 34f else 16f + p.b[i] * 10f) * density * (0.7f + 0.3f * speedK)
         val yy = ((p.y[i] + t * speed) % 1.15f - 0.08f) * h
-        val xx = p.x[i] * size.width * 1.2f - size.width * 0.1f + yy * slant
+        val xx = p.x[i] * (size.width * 1.2f + h * slant) - size.width * 0.1f - h * slant + yy * slant
         val a = (if (near) 0.38f else 0.20f + p.a[i] * 0.12f) * alphaK
         drawLine(
             Color(0xFFDDE8F5).copy(alpha = a.coerceAtMost(0.6f)),

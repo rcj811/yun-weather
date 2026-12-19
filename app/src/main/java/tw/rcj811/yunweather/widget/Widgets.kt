@@ -6,9 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.util.TypedValue
 import android.widget.RemoteViews
 import tw.rcj811.yunweather.MainActivity
 import tw.rcj811.yunweather.R
+import tw.rcj811.yunweather.data.AppSettings
 import tw.rcj811.yunweather.data.Repository
 import tw.rcj811.yunweather.data.WeatherInfo
 import tw.rcj811.yunweather.work.RefreshWorker
@@ -17,6 +21,10 @@ open class BaseWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         WidgetUpdater.updateAll(context)
         RefreshWorker.schedule(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) {
+        WidgetUpdater.updateAll(context)
     }
 
     override fun onEnabled(context: Context) {
@@ -34,53 +42,98 @@ object WidgetUpdater {
     private val providers = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java)
     private val layouts = intArrayOf(R.layout.widget_small, R.layout.widget_clock, R.layout.widget_hourly, R.layout.widget_large)
 
+    /** 每種小工具的「標準大小」(dp)，實際大小超過時字跟著放大 */
+    private val baseW = floatArrayOf(150f, 300f, 300f, 300f)
+    private val baseH = floatArrayOf(150f, 150f, 75f, 300f)
+
+    const val FRAMES = 12
+
     fun updateAll(ctx: Context) {
         val mgr = AppWidgetManager.getInstance(ctx)
         providers.forEachIndexed { i, cls ->
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
-            if (ids.isNotEmpty()) mgr.updateAppWidget(ids, buildFor(ctx, i))
+            for (id in mgr.getAppWidgetIds(ComponentName(ctx, cls))) {
+                val o = mgr.getAppWidgetOptions(id)
+                val w = avg(o, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+                val h = avg(o, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+                mgr.updateAppWidget(id, buildFor(ctx, i, w, h))
+            }
         }
     }
 
-    private fun id(ctx: Context, name: String) = ctx.resources.getIdentifier(name, "id", ctx.packageName)
+    private fun avg(o: Bundle, a: String, b: String): Float {
+        val x = o.getInt(a, 0); val y = o.getInt(b, 0)
+        return when { x > 0 && y > 0 -> (x + y) / 2f; x > 0 -> x.toFloat(); else -> y.toFloat() }
+    }
 
-    /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張 */
-    fun buildFor(ctx: Context, kind: Int): RemoteViews {
+    private fun id(ctx: Context, name: String) = ctx.resources.getIdentifier(name, "id", ctx.packageName)
+    private fun drawable(ctx: Context, name: String) = ctx.resources.getIdentifier(name, "drawable", ctx.packageName)
+
+    /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張；widthDp/heightDp 為小工具實際大小（0 = 未知） */
+    fun buildFor(ctx: Context, kind: Int, widthDp: Float = 0f, heightDp: Float = 0f): RemoteViews {
         val rv = RemoteViews(ctx.packageName, layouts[kind])
         val (city, w) = Repository.primary(ctx)
+        val user = AppSettings(ctx).widgetScale
+        val sizeK = if (widthDp > 0 && heightDp > 0) minOf(widthDp / baseW[kind], heightDp / baseH[kind]).coerceIn(0.85f, 2.4f) else 1f
+        val k = sizeK * user
+
+        fun text(name: String, value: String?, sp: Float) {
+            val vid = id(ctx, name)
+            if (value != null) rv.setTextViewText(vid, value)
+            rv.setTextViewTextSize(vid, TypedValue.COMPLEX_UNIT_SP, sp * k)
+        }
+        fun icon(name: String, res: Int?, dp: Float) {
+            val vid = id(ctx, name)
+            if (res != null) rv.setImageViewResource(vid, res)
+            if (Build.VERSION.SDK_INT >= 31) {
+                rv.setViewLayoutWidth(vid, dp * k, TypedValue.COMPLEX_UNIT_DIP)
+                rv.setViewLayoutHeight(vid, dp * k, TypedValue.COMPLEX_UNIT_DIP)
+            }
+        }
+
         val open = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         rv.setOnClickPendingIntent(R.id.root, open)
-        rv.setTextViewText(R.id.city, city.name)
+
+        val citySp = floatArrayOf(14f, 13f, 12f, 16f)[kind]
+        val tempSp = floatArrayOf(46f, 36f, 32f, 56f)[kind]
+        val condSp = floatArrayOf(13f, 14f, 0f, 14f)[kind]
+        text("city", city.name, citySp)
+        if (kind == 1) { text("clock", null, 56f); text("date", null, 15f) }
+
         if (w == null) {
-            rv.setTextViewText(R.id.temp, "--°")
-            rv.setTextViewText(R.id.cond, "點我更新天氣")
+            text("temp", "--°", tempSp)
+            if (kind != 2) text("cond", "點我更新天氣", condSp)
             return rv
         }
         val scene = WeatherInfo.scene(w)
-        rv.setImageViewResource(R.id.bg, scene.widget)
-        if (kind != 2) rv.setImageViewResource(R.id.icon, WeatherInfo.icon(w.current.code, w.current.isDay))
-        rv.setTextViewText(R.id.temp, WeatherInfo.deg(w.current.temp))
+        val set = WeatherInfo.widgetSet(scene, w.current.code)
+        for (f in 0 until FRAMES) {
+            rv.setImageViewResource(id(ctx, "f$f"), drawable(ctx, "wf_${set}_%02d".format(f)))
+        }
+        text("temp", WeatherInfo.deg(w.current.temp), tempSp)
         val d = w.today
-        val cond = WeatherInfo.text(w.current.code) + (d?.let { " ↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "")
-        if (kind != 2) rv.setTextViewText(R.id.cond, cond)
+        val cond = WeatherInfo.conditionText(w) + (d?.let { " ↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "")
+        if (kind != 2) {
+            text("cond", cond, condSp)
+            icon("icon", WeatherInfo.icon(w.current.code, w.current.isDay), floatArrayOf(40f, 44f, 0f, 70f)[kind])
+        }
 
         val hourCount = when (kind) { 2 -> 5; 3 -> 6; else -> 0 }
         for (i in 0 until hourCount) {
             val h = w.hourly.getOrNull(i) ?: break
-            rv.setTextViewText(id(ctx, "h${i}_time"), if (i == 0) "現在" else WeatherInfo.hourLabel(h.time, w.utcOffset))
-            rv.setImageViewResource(id(ctx, "h${i}_icon"), WeatherInfo.icon(h.code, h.isDay))
-            rv.setTextViewText(id(ctx, "h${i}_temp"), WeatherInfo.deg(h.temp))
+            text("h${i}_time", if (i == 0) "現在" else WeatherInfo.hourLabel(h.time, w.utcOffset), 12f)
+            icon("h${i}_icon", WeatherInfo.icon(h.code, h.isDay), if (kind == 2) 28f else 26f)
+            text("h${i}_temp", WeatherInfo.deg(h.temp), 14f)
         }
         if (kind == 3) {
             for (i in 0 until 5) {
                 val dd = w.daily.getOrNull(i) ?: break
-                rv.setTextViewText(id(ctx, "d${i}_name"), WeatherInfo.dayLabel(i, dd.date, w.utcOffset))
-                rv.setImageViewResource(id(ctx, "d${i}_icon"), WeatherInfo.icon(dd.code, true))
-                rv.setTextViewText(id(ctx, "d${i}_pop"), if (dd.pop >= 10) "☂ ${dd.pop}%" else "")
-                rv.setTextViewText(id(ctx, "d${i}_range"), "${WeatherInfo.deg(dd.tMin)} / ${WeatherInfo.deg(dd.tMax)}")
+                text("d${i}_name", WeatherInfo.dayLabel(i, dd.date, w.utcOffset), 14f)
+                icon("d${i}_icon", WeatherInfo.icon(dd.code, true), 26f)
+                text("d${i}_pop", if (dd.pop >= 10) "☂ ${dd.pop}%" else "", 12f)
+                text("d${i}_range", "${WeatherInfo.deg(dd.tMin)} / ${WeatherInfo.deg(dd.tMax)}", 14f)
             }
         }
         return rv

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,6 +75,7 @@ import kotlin.math.sin
 private val Soft = Color.White.copy(alpha = 0.68f)
 private val Faint = Color.White.copy(alpha = 0.45f)
 private val RainBlue = Color(0xFF8EC5FF)
+private val MaxCard = 760.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,7 +90,7 @@ fun CityPage(
 ) {
     val bg = Color(scene.bg)
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             item { Hero(city, weather, scene, code, animate, bg) }
             if (weather == null) {
                 item {
@@ -143,7 +145,7 @@ private fun Hero(city: City, w: Weather?, scene: Scene, code: Int, animate: Bool
                 )
                 val d = w.today
                 Text(
-                    WeatherInfo.text(w.current.code) + (d?.let { "　↑${WeatherInfo.deg(it.tMax)}  ↓${WeatherInfo.deg(it.tMin)}" } ?: ""),
+                    WeatherInfo.conditionText(w) + (d?.let { "　↑${WeatherInfo.deg(it.tMax)}  ↓${WeatherInfo.deg(it.tMin)}" } ?: ""),
                     color = Color.White, fontSize = 18.sp, style = TextStyle(shadow = shadow),
                 )
                 Text("體感 ${WeatherInfo.deg(w.current.feels)}　濕度 ${w.current.humidity}%", color = Soft, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
@@ -155,7 +157,7 @@ private fun Hero(city: City, w: Weather?, scene: Scene, code: Int, animate: Bool
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier
+        Modifier.widthIn(max = MaxCard).then(modifier)
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Color.White.copy(alpha = 0.065f))
@@ -181,6 +183,7 @@ private fun HourlyCard(w: Weather) {
     val itemW = 58.dp
     val measurer = rememberTextMeasurer()
     GlassCard(Modifier.fillMaxWidth(), title = "逐時預報") {
+        Text("曲線是每小時氣溫，藍色百分比是降雨機率。可左右滑動看 24 小時。", color = Faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
         Box(Modifier.horizontalScroll(rememberScrollState())) {
             Column {
                 val minT = items.minOf { it.temp }
@@ -240,6 +243,15 @@ private fun DailyCard(w: Weather) {
     val lo = days.minOf { it.tMin }
     val hi = days.maxOf { it.tMax }
     GlassCard(Modifier.fillMaxWidth(), title = "未來 7 天") {
+        Text("色條代表當天氣溫範圍：左端是最低溫、右端是最高溫，條越長溫差越大；白點是現在的氣溫。", color = Faint, fontSize = 12.sp, lineHeight = 17.sp)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("日期", color = Faint, fontSize = 11.sp, modifier = Modifier.width(48.dp))
+            Text("天氣", color = Faint, fontSize = 11.sp, modifier = Modifier.width(30.dp))
+            Text("降雨", color = Faint, fontSize = 11.sp, modifier = Modifier.width(40.dp).padding(start = 6.dp))
+            Text("最低", color = Faint, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.width(34.dp))
+            Text("氣溫範圍", color = Faint, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Text("最高", color = Faint, fontSize = 11.sp, modifier = Modifier.width(34.dp))
+        }
         days.forEachIndexed { i, d ->
             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(48.dp)) {
@@ -296,7 +308,7 @@ private fun DetailsGrid(w: Weather) {
         c.pressure > 1020 -> "偏高，天氣較穩定"
         else -> "正常"
     }
-    Column(Modifier.padding(horizontal = 10.dp)) {
+    Column(Modifier.widthIn(max = MaxCard).padding(horizontal = 10.dp)) {
         Row {
             Tile("體感溫度", WeatherInfo.deg(c.feels), feelsSub, Modifier.weight(1f).offset(x = 0.dp))
             Tile("濕度", "${c.humidity}%", "露點 ${WeatherInfo.deg(w.dewPoint)}", Modifier.weight(1f))
@@ -343,7 +355,7 @@ private fun SunMoonCard(w: Weather, accent: Color) {
     val phase = WeatherInfo.moonPhase(System.currentTimeMillis())
     GlassCard(Modifier.fillMaxWidth(), title = "日出日落與月相") {
         Canvas(Modifier.fillMaxWidth().height(110.dp)) {
-            val r = size.width * 0.36f
+            val r = minOf(size.width * 0.36f, size.height - 18.dp.toPx())
             val c = Offset(size.width / 2, size.height - 6.dp.toPx())
             val tl = Offset(c.x - r, c.y - r)
             val arcSize = Size(r * 2, r * 2)

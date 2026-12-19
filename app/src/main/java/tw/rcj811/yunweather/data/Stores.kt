@@ -114,6 +114,10 @@ class AppSettings(ctx: Context) {
     var notifyMorning: Boolean get() = b("notifyMorning", true); set(v) = set("notifyMorning", v)
     var animations: Boolean get() = b("anim", true); set(v) = set("anim", v)
     var askedPermissions: Boolean get() = b("asked", false); set(v) = set("asked", v)
+    /** 小工具字體倍率：0.85 小、1.0 標準、1.2 大、1.45 特大 */
+    var widgetScale: Float
+        get() = p.getFloat("wscale", 1.0f)
+        set(v) = p.edit().putFloat("wscale", v).apply()
 
     fun getLong(k: String) = p.getLong(k, 0L)
     fun putLong(k: String, v: Long) = p.edit().putLong(k, v).apply()

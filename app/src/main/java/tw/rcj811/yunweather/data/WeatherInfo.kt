@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 
 enum class Kind { CLEAR, MOSTLY_CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW }
 
-enum class Anim { SUN, STARS, CLOUDS, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW }
+enum class Anim { SUN, STARS, CLOUDS, FOG, DRIZZLE, RAIN, HEAVY_RAIN, THUNDER, SNOW, STORM }
 
 /** 每種天氣的背景場景：圖片、太陽/月亮位置、動畫、配色 */
 enum class Scene(
@@ -35,6 +35,7 @@ enum class Scene(
     RAIN_NIGHT(R.drawable.scene_rain_night, R.drawable.wscene_rain_night, 0.5f, 0.1f, false, true, 0xFF06080D, 0xFF7FB2F0),
     THUNDER(R.drawable.scene_thunder, R.drawable.wscene_thunder, 0.5f, 0.1f, false, false, 0xFF110F1C, 0xFFC7B8FF),
     SNOW(R.drawable.scene_snow, R.drawable.wscene_snow, 0.5f, 0.1f, false, false, 0xFF19222C, 0xFFE6F0FA),
+    TYPHOON(R.drawable.scene_thunder, R.drawable.wscene_rain_night, 0.5f, 0.1f, false, true, 0xFF07090F, 0xFF9EC9FF),
 }
 
 object WeatherInfo {
@@ -93,8 +94,12 @@ object WeatherInfo {
         Kind.SNOW -> R.drawable.ic_w_snow
     }
 
+    /** 陣風達 75 公里/時（約 9 級）或平均風速 50 公里/時以上，視為颱風／強風 */
+    fun isStorm(c: Current) = c.windGust >= 75 || c.windSpeed >= 50
+
     fun scene(w: Weather): Scene {
         val c = w.current
+        if (isStorm(c)) return Scene.TYPHOON
         val k = kind(c.code)
         val today = w.today
         val now = System.currentTimeMillis() / 1000
@@ -113,6 +118,7 @@ object WeatherInfo {
     /** 圖卡上要疊加的動畫 */
     fun anims(scene: Scene, code: Int): List<Anim> {
         val l = mutableListOf<Anim>()
+        if (scene == Scene.TYPHOON) return listOf(Anim.HEAVY_RAIN, Anim.STORM)
         if (scene.hasSun) l.add(Anim.SUN)
         if (scene == Scene.CLEAR_NIGHT || scene == Scene.PARTLY_NIGHT) l.add(Anim.STARS)
         when (kind(code)) {
@@ -137,7 +143,22 @@ object WeatherInfo {
         Scene.RAIN_DAY, Scene.RAIN_NIGHT -> 63
         Scene.THUNDER -> 95
         Scene.SNOW -> 73
+        Scene.TYPHOON -> 82
     }
+
+    /** 桌面小工具動畫畫格組 */
+    fun widgetSet(scene: Scene, code: Int): String = when (scene) {
+        Scene.CLEAR_DAY, Scene.CLEAR_DUSK -> "sun"
+        Scene.CLEAR_NIGHT, Scene.PARTLY_NIGHT -> "night"
+        Scene.PARTLY_DAY -> "partly"
+        Scene.CLOUDY_DAY, Scene.CLOUDY_NIGHT, Scene.FOG, Scene.SNOW -> "cloudy"
+        Scene.RAIN_DAY -> if (kind(code) == Kind.HEAVY_RAIN) "heavy" else "rain"
+        Scene.RAIN_NIGHT -> "heavy"
+        Scene.THUNDER -> "thunder"
+        Scene.TYPHOON -> "typhoon"
+    }
+
+    fun conditionText(w: Weather): String = if (isStorm(w.current)) "颱風／強風" else text(w.current.code)
 
     fun deg(t: Double) = "${t.roundToInt()}°"
 
@@ -236,6 +257,7 @@ object WeatherInfo {
         sb.append("吹${windDirName(w.current.windDir)}風，風速每小時 ${w.current.windSpeed.roundToInt()} 公里")
         if (w.current.windGust > 40) sb.append("，陣風可達 ${w.current.windGust.roundToInt()} 公里")
         sb.append("。")
+        if (isStorm(w.current)) sb.append("風雨很大，請避免外出、遠離海邊與山區，注意安全。")
         if (d.tMax - d.tMin >= 8) sb.append("日夜溫差大，注意保暖。")
         if (d.uvMax >= 8) sb.append("紫外線${uvLevel(d.uvMax)}，記得防曬。")
         return sb.toString()

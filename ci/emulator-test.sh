@@ -17,7 +17,7 @@ sleep 25
 shot 01_main
 for i in 2 3 4 5 6; do adb shell input swipe 540 1900 540 700 500; sleep 2; shot 0${i}_scroll; done
 
-for s in RAIN_DAY THUNDER SNOW CLEAR_DAY CLEAR_NIGHT CLEAR_DUSK PARTLY_DAY FOG CLOUDY_DAY RAIN_NIGHT; do
+for s in RAIN_DAY TYPHOON THUNDER SNOW CLEAR_DAY CLEAR_NIGHT CLEAR_DUSK PARTLY_DAY FOG CLOUDY_DAY RAIN_NIGHT; do
   start --es screen main --es scene $s
   sleep 11
   shot "10_${s}_a"
