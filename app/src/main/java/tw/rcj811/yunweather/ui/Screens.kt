@@ -108,7 +108,7 @@ fun CityManagerScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
     ScreenScaffold("城市管理", onBack) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            SwitchRow("使用目前位置", "以 GPS 自動顯示所在地天氣", vm.useGps) { vm.setUseGps(it) }
+            SwitchRow("使用目前位置", "以 GPS 自動顯示所在地天氣", vm.useGps) { vm.changeUseGps(it) }
             Section("我的城市")
             if (saved.isEmpty()) Text("還沒有加入城市", color = Soft, modifier = Modifier.padding(20.dp))
             saved.forEachIndexed { i, c ->

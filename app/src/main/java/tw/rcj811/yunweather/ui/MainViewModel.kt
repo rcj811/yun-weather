@@ -56,7 +56,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setUseGps(v: Boolean) {
+    fun changeUseGps(v: Boolean) {
         store.useGps = v
         reload()
         refresh(withGps = v)
