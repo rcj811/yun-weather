@@ -44,7 +44,7 @@ object WidgetUpdater {
 
     /** 每種小工具的「標準大小」(dp)，實際大小超過時字跟著放大 */
     private val baseW = floatArrayOf(150f, 300f, 300f, 300f)
-    private val baseH = floatArrayOf(150f, 150f, 75f, 300f)
+    private val baseH = floatArrayOf(150f, 150f, 75f, 340f)
 
     const val FRAMES = 12
 
@@ -97,7 +97,7 @@ object WidgetUpdater {
         rv.setOnClickPendingIntent(R.id.root, open)
 
         val citySp = floatArrayOf(14f, 13f, 12f, 16f)[kind]
-        val tempSp = floatArrayOf(46f, 36f, 32f, 56f)[kind]
+        val tempSp = floatArrayOf(46f, 36f, 32f, 50f)[kind]
         val condSp = floatArrayOf(13f, 14f, 0f, 14f)[kind]
         text("city", city.name, citySp)
         if (kind == 1) { text("clock", null, 56f); text("date", null, 15f) }
@@ -117,7 +117,7 @@ object WidgetUpdater {
         val cond = WeatherInfo.conditionText(w) + (d?.let { " ↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "")
         if (kind != 2) {
             text("cond", cond, condSp)
-            icon("icon", WeatherInfo.icon(w.current.code, w.current.isDay), floatArrayOf(40f, 44f, 0f, 70f)[kind])
+            icon("icon", WeatherInfo.icon(w.current.code, w.current.isDay), floatArrayOf(40f, 44f, 0f, 60f)[kind])
         }
 
         val hourCount = when (kind) { 2 -> 5; 3 -> 6; else -> 0 }
@@ -130,10 +130,10 @@ object WidgetUpdater {
         if (kind == 3) {
             for (i in 0 until 5) {
                 val dd = w.daily.getOrNull(i) ?: break
-                text("d${i}_name", WeatherInfo.dayLabel(i, dd.date, w.utcOffset), 14f)
-                icon("d${i}_icon", WeatherInfo.icon(dd.code, true), 26f)
-                text("d${i}_pop", if (dd.pop >= 10) "☂ ${dd.pop}%" else "", 12f)
-                text("d${i}_range", "${WeatherInfo.deg(dd.tMin)} / ${WeatherInfo.deg(dd.tMax)}", 14f)
+                text("d${i}_name", WeatherInfo.dayLabel(i, dd.date, w.utcOffset), 13f)
+                icon("d${i}_icon", WeatherInfo.icon(dd.code, true), 22f)
+                text("d${i}_pop", if (dd.pop >= 10) "☂ ${dd.pop}%" else "", 11f)
+                text("d${i}_range", "${WeatherInfo.deg(dd.tMin)} / ${WeatherInfo.deg(dd.tMax)}", 13f)
             }
         }
         return rv
