@@ -1,0 +1,43 @@
+#!/bin/bash
+# 在模擬器上安裝、開啟 App，並截圖各畫面
+set -x
+PKG=tw.rcj811.yunweather
+APK=$(ls apk/*.apk | head -1)
+mkdir -p shots
+shot() { adb exec-out screencap -p > "shots/$1.png"; }
+start() { adb shell am start -S -n $PKG/.MainActivity "$@"; }
+
+adb install -r "$APK" || exit 1
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p; done
+adb emu geo fix 121.5637 25.0375
+adb logcat -c
+
+start --es screen main
+sleep 25
+shot 01_main
+for i in 2 3 4 5 6; do adb shell input swipe 540 1900 540 700 500; sleep 2; shot 0${i}_scroll; done
+
+for s in RAIN_DAY THUNDER SNOW CLEAR_DAY CLEAR_NIGHT CLEAR_DUSK PARTLY_DAY FOG CLOUDY_DAY RAIN_NIGHT; do
+  start --es screen main --es scene $s
+  sleep 7
+  shot "10_${s}_a"
+  sleep 0.5
+  shot "10_${s}_b"
+done
+
+start --es screen widgets
+sleep 6
+shot 20_widgets_a
+adb shell input swipe 540 1900 540 600 500; sleep 2; shot 20_widgets_b
+start --es screen settings; sleep 4; shot 30_settings
+start --es screen cities; sleep 4; shot 31_cities
+
+# 實際跑一次背景更新工作（含小工具更新）
+adb shell cmd jobscheduler run -f $PKG 0 || true
+sleep 5
+
+adb logcat -d > shots/logcat_full.txt
+grep -E "FATAL EXCEPTION|AndroidRuntime" -A 30 shots/logcat_full.txt > shots/crash.txt || true
+if grep -q "FATAL EXCEPTION" shots/crash.txt; then echo "App crashed"; cat shots/crash.txt; exit 1; fi
+if adb shell pidof $PKG; then echo "App alive"; else echo "App not running"; fi
+exit 0

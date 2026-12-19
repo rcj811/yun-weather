@@ -1,0 +1,257 @@
+package tw.rcj811.yunweather.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.withFrameNanos
+import tw.rcj811.yunweather.data.Anim
+import tw.rcj811.yunweather.data.Scene
+import tw.rcj811.yunweather.data.WeatherInfo
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.sin
+import kotlin.random.Random
+
+private class Particles(seed: Int, n: Int) {
+    val r = Random(seed)
+    val x = FloatArray(n) { r.nextFloat() }
+    val y = FloatArray(n) { r.nextFloat() }
+    val a = FloatArray(n) { r.nextFloat() }
+    val b = FloatArray(n) { r.nextFloat() }
+    val c = FloatArray(n) { r.nextFloat() }
+    val size = n
+}
+
+/** 天氣圖卡：背景圖 + 慢速推拉鏡頭 + 天氣動畫（雨、雪、陽光、星星、雲霧、閃電） */
+@Composable
+fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Modifier) {
+    val anims = remember(scene, code) { WeatherInfo.anims(scene, code) }
+    val time = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        val base = time.floatValue
+        while (true) {
+            withFrameNanos { time.floatValue = base + (it - start) / 1_000_000_000f }
+        }
+    }
+    val rain = remember { Particles(11, 420) }
+    val glass = remember { Particles(23, 16) }
+    val snow = remember { Particles(37, 140) }
+    val stars = remember { Particles(41, 80) }
+    val blobs = remember { Particles(53, 7) }
+
+    Box(modifier.clipToBounds()) {
+        Image(
+            painter = painterResource(scene.hero),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val t = time.floatValue
+                    val z = 1.05f + 0.035f * sin(t * 2f * PI.toFloat() / 26f)
+                    scaleX = z; scaleY = z
+                    translationX = size.width * 0.012f * sin(t * 2f * PI.toFloat() / 34f)
+                },
+        )
+        Canvas(Modifier.fillMaxSize()) {
+            val t = time.floatValue
+            // where the photo's sun sits on screen (image is 1080x1440, cropped to fill)
+            val sc = max(size.width / 1080f, size.height / 1440f)
+            val dw = 1080f * sc
+            val dh = 1440f * sc
+            val sun = Offset((size.width - dw) / 2 + scene.sunX * dw, (size.height - dh) / 2 + scene.sunY * dh)
+            for (an in anims) when (an) {
+                Anim.SUN -> drawSun(sun, t, Color(scene.accent))
+                Anim.STARS -> drawStars(stars, t)
+                Anim.CLOUDS -> drawBlobs(blobs, t, if (scene.night) 0.05f else 0.10f)
+                Anim.FOG -> drawFog(blobs, t)
+                Anim.DRIZZLE -> { drawRain(rain, t, 160, 0.55f, 0.6f); drawGlass(glass, t, 8) }
+                Anim.RAIN -> { drawRain(rain, t, 260, 1f, 1f); drawGlass(glass, t, 12) }
+                Anim.HEAVY_RAIN -> { drawRain(rain, t, 420, 1.35f, 1.3f); drawGlass(glass, t, 16) }
+                Anim.SNOW -> drawSnow(snow, t)
+                Anim.THUNDER -> drawThunder(t)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawSun(c: Offset, t: Float, accent: Color) {
+    val pulse = 0.5f + 0.5f * sin(t * 1.3f)
+    val w = size.width
+    drawCircle(
+        Brush.radialGradient(listOf(accent.copy(alpha = 0.22f + 0.10f * pulse), Color.Transparent), c, w * 0.55f),
+        radius = w * 0.55f, center = c,
+    )
+    drawCircle(
+        Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f + 0.15f * pulse), Color.Transparent), c, w * 0.16f),
+        radius = w * 0.16f, center = c,
+    )
+    // slowly turning light rays
+    rotate(t * 4f, c) {
+        val rays = 12
+        for (i in 0 until rays) {
+            val ang = (i * 360f / rays + (i % 3) * 7f) * PI.toFloat() / 180f
+            val len = w * (0.75f + 0.25f * ((i * 37) % 5) / 5f)
+            val half = 0.035f + 0.02f * (i % 2)
+            val p = Path().apply {
+                moveTo(c.x, c.y)
+                lineTo(c.x + kotlin.math.cos(ang - half) * len, c.y + sin(ang - half) * len)
+                lineTo(c.x + kotlin.math.cos(ang + half) * len, c.y + sin(ang + half) * len)
+                close()
+            }
+            val a = 0.05f + 0.04f * sin(t * 0.9f + i)
+            drawPath(p, Brush.radialGradient(listOf(Color.White.copy(alpha = a), Color.Transparent), c, len))
+        }
+    }
+    // lens flare along the line through the screen centre
+    val center = Offset(size.width / 2, size.height / 2)
+    val v = center - c
+    val flares = listOf(0.55f to 0.035f, 0.9f to 0.07f, 1.35f to 0.025f, 1.7f to 0.11f)
+    flares.forEachIndexed { i, (k, r) ->
+        val p = c + v * k
+        val col = if (i % 2 == 0) accent else Color(0xFF9FD3FF)
+        drawCircle(col.copy(alpha = 0.07f + 0.04f * pulse), radius = w * r, center = p)
+    }
+}
+
+private fun DrawScope.drawStars(p: Particles, t: Float) {
+    for (i in 0 until p.size) {
+        val tw = 0.25f + 0.75f * abs(sin(t * (0.6f + p.a[i] * 2.2f) + p.b[i] * 10f))
+        val r = (0.6f + p.c[i] * 1.6f) * density
+        drawCircle(Color.White.copy(alpha = tw * (0.4f + 0.6f * p.c[i])), r, Offset(p.x[i] * size.width, p.y[i] * size.height * 0.5f))
+    }
+}
+
+private fun DrawScope.drawBlobs(p: Particles, t: Float, alpha: Float) {
+    for (i in 0 until p.size) {
+        val w = size.width * (0.45f + p.a[i] * 0.5f)
+        val speed = 0.010f + p.b[i] * 0.018f
+        val x = ((p.x[i] + t * speed) % 1.7f - 0.35f) * size.width
+        val y = (0.04f + p.y[i] * 0.5f) * size.height
+        scale(1.8f, 0.7f, Offset(x, y)) {
+            drawCircle(
+                Brush.radialGradient(listOf(Color.White.copy(alpha = alpha * (0.6f + 0.4f * p.c[i])), Color.Transparent), Offset(x, y), w / 2),
+                radius = w / 2, center = Offset(x, y),
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawFog(p: Particles, t: Float) {
+    for (i in 0 until p.size) {
+        val w = size.width * (0.7f + p.a[i] * 0.6f)
+        val dir = if (i % 2 == 0) 1f else -1f
+        val x = (((p.x[i] + dir * t * (0.008f + p.b[i] * 0.01f)) % 1.6f + 1.6f) % 1.6f - 0.3f) * size.width
+        val y = (0.40f + p.y[i] * 0.5f) * size.height
+        scale(2.6f, 0.45f, Offset(x, y)) {
+            drawCircle(
+                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent), Offset(x, y), w / 2),
+                radius = w / 2, center = Offset(x, y),
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawRain(p: Particles, t: Float, count: Int, speedK: Float, alphaK: Float) {
+    val h = size.height
+    val slant = 0.18f
+    for (i in 0 until minOf(count, p.size)) {
+        val near = p.c[i] > 0.7f
+        val speed = (if (near) 1.6f else 0.9f + p.a[i] * 0.5f) * speedK
+        val len = (if (near) 34f else 16f + p.b[i] * 10f) * density * (0.7f + 0.3f * speedK)
+        val yy = ((p.y[i] + t * speed) % 1.15f - 0.08f) * h
+        val xx = p.x[i] * size.width * 1.2f - size.width * 0.1f + yy * slant
+        val a = (if (near) 0.38f else 0.20f + p.a[i] * 0.12f) * alphaK
+        drawLine(
+            Color(0xFFDDE8F5).copy(alpha = a.coerceAtMost(0.6f)),
+            Offset(xx, yy), Offset(xx - len * slant, yy - len),
+            strokeWidth = (if (near) 1.6f else 1f) * density, cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** 玻璃上慢慢滑落的水珠 */
+private fun DrawScope.drawGlass(p: Particles, t: Float, count: Int) {
+    for (i in 0 until minOf(count, p.size)) {
+        val r = (3f + p.a[i] * 8f) * density
+        val v = 0.004f + p.b[i] * p.b[i] * 0.05f
+        val y = ((p.y[i] + t * v) % 1.1f) * size.height
+        val x = p.x[i] * size.width + sin(t * 0.3f + i) * 2f * density
+        val c = Offset(x, y)
+        // short wet trail
+        drawLine(Color.White.copy(alpha = 0.06f), Offset(x, y - r * 6), c, strokeWidth = r * 0.6f, cap = StrokeCap.Round)
+        drawCircle(Color(0x33000000), r * 1.05f, c + Offset(0f, r * 0.2f))
+        drawCircle(
+            Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color(0x22FFFFFF), Color(0x44000000)), c, r),
+            r, c,
+        )
+        drawCircle(Color.White.copy(alpha = 0.35f), r, c, style = Stroke(width = 0.8f * density))
+        drawCircle(Color.White.copy(alpha = 0.75f), r * 0.22f, c + Offset(-r * 0.35f, -r * 0.4f))
+    }
+}
+
+private fun DrawScope.drawSnow(p: Particles, t: Float) {
+    for (i in 0 until p.size) {
+        val v = 0.035f + p.a[i] * 0.06f
+        val y = ((p.y[i] + t * v) % 1.1f - 0.05f) * size.height
+        val x = (p.x[i] + 0.03f * sin(t * (0.5f + p.b[i]) + i)) * size.width
+        val r = (1.2f + p.c[i] * 3.2f) * density
+        drawCircle(Color.White.copy(alpha = 0.55f + 0.4f * p.c[i]), r, Offset(x, y))
+    }
+}
+
+private fun DrawScope.drawThunder(t: Float) {
+    val period = 6.5f
+    val cycle = floor(t / period).toInt()
+    val ph = t - cycle * period
+    val flash = when {
+        ph < 0.12f -> 0.5f * (1 - ph / 0.12f)
+        ph in 0.22f..0.34f -> 0.3f * (1 - (ph - 0.22f) / 0.12f)
+        else -> 0f
+    }
+    if (flash <= 0f) return
+    drawRect(Color(0xFFE8E6FF).copy(alpha = flash * 0.6f), size = Size(size.width, size.height))
+    val r = Random(cycle * 7919 + 3)
+    var x = size.width * (0.25f + r.nextFloat() * 0.5f)
+    var y = 0f
+    val path = Path().apply { moveTo(x, y) }
+    val branch = Path()
+    val endY = size.height * (0.45f + r.nextFloat() * 0.15f)
+    while (y < endY) {
+        x += (r.nextFloat() - 0.5f) * 40f * density
+        y += (8f + r.nextFloat() * 18f) * density
+        path.lineTo(x, y)
+        if (r.nextFloat() < 0.12f) {
+            branch.moveTo(x, y)
+            branch.lineTo(x + (r.nextFloat() - 0.5f) * 60f * density, y + 40f * density)
+        }
+    }
+    val a = (flash * 2f).coerceAtMost(1f)
+    drawPath(path, Color(0xFFB9B0FF).copy(alpha = a * 0.35f), style = Stroke(9f * density, cap = StrokeCap.Round))
+    drawPath(path, Color.White.copy(alpha = a), style = Stroke(2.2f * density, cap = StrokeCap.Round))
+    drawPath(branch, Color.White.copy(alpha = a * 0.7f), style = Stroke(1.2f * density, cap = StrokeCap.Round))
+}
