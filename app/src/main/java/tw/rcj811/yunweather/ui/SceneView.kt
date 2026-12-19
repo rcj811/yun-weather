@@ -97,11 +97,12 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
                 Anim.STARS -> drawStars(stars, t)
                 Anim.CLOUDS -> if (glassAmount == 0f) drawBlobs(blobs, t, if (scene.night) 0.05f else 0.10f)
                 Anim.FOG -> drawFog(blobs, t)
-                Anim.DRIZZLE, Anim.RAIN -> {}
-                Anim.HEAVY_RAIN -> drawRain(rain, t, 140, 1.4f, 0.35f) // faint rain beyond the glass
+                Anim.DRIZZLE -> drawRain(rain, t, 60, 0.8f, 0.35f, slant = 0.06f)
+                Anim.RAIN -> drawRain(rain, t, 110, 1.2f, 0.55f, slant = 0.08f)
+                Anim.HEAVY_RAIN -> drawRain(rain, t, 210, 1.5f, 0.7f, slant = 0.12f)
                 Anim.SNOW -> drawSnow(snow, t)
                 Anim.THUNDER -> drawThunder(t)
-                Anim.STORM -> { drawRain(rain, t, 300, 2.0f, 0.7f, slant = 0.9f); drawBlobs(blobs, t * 6f, 0.07f) }
+                Anim.STORM -> { drawRain(rain, t, 260, 2.0f, 0.8f, slant = 0.65f); drawBlobs(blobs, t * 6f, 0.07f) }
             }
         }
     }
@@ -186,17 +187,26 @@ private fun DrawScope.drawFog(p: Particles, t: Float) {
 
 private fun DrawScope.drawRain(p: Particles, t: Float, count: Int, speedK: Float, alphaK: Float, slant: Float = 0.18f) {
     val h = size.height
+    val gust = sin(t * 0.7f) * 0.06f + sin(t * 1.9f) * 0.03f
     for (i in 0 until minOf(count, p.size)) {
-        val near = p.c[i] > 0.7f
-        val speed = (if (near) 1.6f else 0.9f + p.a[i] * 0.5f) * speedK
-        val len = (if (near) 34f else 16f + p.b[i] * 10f) * density * (0.7f + 0.3f * speedK)
-        val yy = ((p.y[i] + t * speed) % 1.15f - 0.08f) * h
-        val xx = p.x[i] * (size.width * 1.2f + h * slant) - size.width * 0.1f - h * slant + yy * slant
-        val a = (if (near) 0.38f else 0.20f + p.a[i] * 0.12f) * alphaK
+        val z = p.c[i]                                   // depth: 0 far, 1 near
+        val near = z > 0.85f
+        val speed = (0.8f + z * 1.1f + p.a[i] * 0.3f) * speedK
+        val len = (10f + 28f * z) * (0.5f + p.b[i]) * density * (0.75f + 0.25f * speedK) * (if (near) 2.2f else 1f)
+        val ang = slant + gust + (p.a[i] - 0.5f) * 0.10f
+        val cycle = (p.y[i] + t * speed) / 1.15f
+        val yy = (cycle - floor(cycle)) * 1.15f * h - 0.08f * h
+        // new horizontal position on every pass so drops never repeat the same line
+        val pass = floor(cycle)
+        val rx = ((p.x[i] + pass * 0.618f) % 1f)
+        val xx = rx * (size.width * 1.2f + h * kotlin.math.abs(ang)) - size.width * 0.1f - h * maxOf(ang, 0f) + yy * ang
+        val a = ((if (near) 0.10f else 0.12f + 0.30f * z) * (0.6f + 0.6f * p.b[i]) * alphaK).coerceAtMost(0.55f)
+        val head = Offset(xx, yy)
+        val tail = Offset(xx - len * ang, yy - len)
         drawLine(
-            Color(0xFFDDE8F5).copy(alpha = a.coerceAtMost(0.6f)),
-            Offset(xx, yy), Offset(xx - len * slant, yy - len),
-            strokeWidth = (if (near) 1.6f else 1f) * density, cap = StrokeCap.Round,
+            Brush.linearGradient(listOf(Color.Transparent, Color(0xFFE6EEF8).copy(alpha = a)), tail, head),
+            tail, head,
+            strokeWidth = (if (near) 4.5f else 0.6f + 1.2f * z) * density, cap = StrokeCap.Round,
         )
     }
 }
