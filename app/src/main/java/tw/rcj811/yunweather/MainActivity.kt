@@ -135,7 +135,7 @@ private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, onCi
     val bg by animateColorAsState(Color(sceneFor(pager.currentPage).first.bg), tween(600), label = "bg")
     Box(Modifier.fillMaxSize().background(bg)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
-            val city = cities[page]
+            val city = cities.getOrNull(page) ?: return@HorizontalPager
             val (scene, code) = sceneFor(page)
             CityPage(
                 city = city, weather = vm.weather[city.id], scene = scene, code = code,

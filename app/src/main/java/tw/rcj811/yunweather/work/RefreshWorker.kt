@@ -78,6 +78,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         }
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
     private fun post(ctx: Context, id: Int, title: String, text: String) {
         val pi = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
