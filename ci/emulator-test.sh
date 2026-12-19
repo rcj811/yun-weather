@@ -23,7 +23,10 @@ for s in THUNDER SNOW CLEAR_DAY PARTLY_DAY CLEAR_NIGHT CLEAR_DUSK FOG RAIN_DAY; 
   shot "10_${s}_a"
   sleep 0.5
   shot "10_${s}_b"
-  if [ "$s" = THUNDER ]; then for k in 1 2 3 4 5 6; do sleep 0.8; shot "10_THUNDER_f$k"; done; fi
+  if [ "$s" = THUNDER ]; then
+    adb shell screenrecord --time-limit 12 --size 540x1200 /sdcard/thunder.mp4
+    adb pull /sdcard/thunder.mp4 shots/thunder.mp4 || true
+  fi
 done
 
 start --es screen widgets
