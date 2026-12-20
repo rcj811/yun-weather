@@ -99,7 +99,9 @@ object WidgetUpdater {
         val citySp = floatArrayOf(14f, 13f, 12f, 16f)[kind]
         val tempSp = floatArrayOf(46f, 36f, 32f, 50f)[kind]
         val condSp = floatArrayOf(13f, 14f, 0f, 14f)[kind]
-        text("city", city.name, citySp)
+        // the 2x2 tile is narrow: show only the district (e.g. 西區) so it is not cut off
+        val shownCity = if (kind == 0 && city.name.contains(' ')) city.name.substringAfterLast(' ') else city.name
+        text("city", shownCity, citySp)
         if (kind == 1) { text("clock", null, 56f); text("date", null, 15f) }
 
         if (w == null) {
@@ -116,7 +118,8 @@ object WidgetUpdater {
         val d = w.today
         val cond = WeatherInfo.conditionText(w) + (d?.let { " ↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "")
         if (kind != 2) {
-            text("cond", cond, condSp)
+            val condShown = if (kind == 0) WeatherInfo.conditionText(w) + (d?.let { "\n↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "") else cond
+            text("cond", condShown, condSp)
             icon("icon", WeatherInfo.icon(w.current.code, w.current.isDay), floatArrayOf(40f, 44f, 0f, 60f)[kind])
         }
 
