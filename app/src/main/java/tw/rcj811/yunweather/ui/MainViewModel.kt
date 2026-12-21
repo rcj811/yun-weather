@@ -28,6 +28,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     var useGps by mutableStateOf(store.useGps)
         private set
+    val updater = UpdateController(app, viewModelScope)
 
     init {
         reload()

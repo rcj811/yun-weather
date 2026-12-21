@@ -57,6 +57,7 @@ import tw.rcj811.yunweather.ui.CityManagerScreen
 import tw.rcj811.yunweather.ui.CityPage
 import tw.rcj811.yunweather.ui.MainViewModel
 import tw.rcj811.yunweather.ui.SettingsScreen
+import tw.rcj811.yunweather.ui.UpdateDialogs
 import tw.rcj811.yunweather.ui.WidgetPreviewScreen
 
 class MainActivity : ComponentActivity() {
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         vm.refresh()
                     }
+                    vm.updater.check(auto = true)
                 }
 
                 BackHandler(enabled = screen != "main") { screen = "main" }
@@ -98,6 +100,7 @@ class MainActivity : ComponentActivity() {
                     "settings" -> SettingsScreen(
                         onBack = { screen = "main"; animate = settings.animations },
                         onWidgets = { screen = "widgets" },
+                        onCheckUpdate = { vm.updater.check(auto = false) },
                         onRequestNotify = {
                             if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
                         },
@@ -105,6 +108,7 @@ class MainActivity : ComponentActivity() {
                     "widgets" -> WidgetPreviewScreen { screen = "settings" }
                     else -> MainScreen(vm, animate, forcedScene, onCities = { screen = "cities" }, onSettings = { screen = "settings" })
                 }
+                UpdateDialogs(vm.updater)
             }
         }
     }

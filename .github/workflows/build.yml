@@ -73,6 +73,8 @@ jobs:
   release:
     needs: [build, test]
     runs-on: ubuntu-latest
+    env:
+      APP_TOKEN: ${{ secrets.APP_REPO_TOKEN }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -84,3 +86,17 @@ jobs:
           name: 云天氣 v${{ needs.build.outputs.ver }}
           body: 下載 yun-weather-v${{ needs.build.outputs.ver }}.apk 安裝到手機即可。
           files: apk/*.apk
+      # 同時發佈到公開的下載專案（只放 APK），讓 App 能線上更新、其他人也能下載
+      - name: 發佈到公開下載專案 yun-weather-app
+        if: ${{ env.APP_TOKEN != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: rcj811/yun-weather-app
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          tag_name: v${{ needs.build.outputs.ver }}
+          name: 云天氣 v${{ needs.build.outputs.ver }}
+          body: |
+            下載下面的 yun-weather-v${{ needs.build.outputs.ver }}.apk 安裝到手機即可。
+            已安裝的人：打開云天氣會自動提示更新。
+          files: apk/*.apk
+          make_latest: true

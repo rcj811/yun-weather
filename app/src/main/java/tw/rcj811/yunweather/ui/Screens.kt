@@ -214,7 +214,7 @@ private fun AddCityScreen(onBack: () -> Unit, onPick: (City) -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onWidgets: () -> Unit, onRequestNotify: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onWidgets: () -> Unit, onCheckUpdate: () -> Unit, onRequestNotify: () -> Unit) {
     val ctx = LocalContext.current
     val s = remember { AppSettings(ctx) }
     var notify by remember { mutableStateOf(s.notify) }
@@ -267,9 +267,15 @@ fun SettingsScreen(onBack: () -> Unit, onWidgets: () -> Unit, onRequestNotify: (
                 }
             }
             Section("關於")
+            Row(Modifier.fillMaxWidth().clickable(onClick = onCheckUpdate).padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Column {
+                    Text("檢查更新", color = Color.White, fontSize = 16.sp)
+                    Text("目前版本 v${BuildConfig.VERSION_NAME}；開啟 App 時也會自動檢查", color = Soft, fontSize = 12.sp)
+                }
+            }
             Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
                 Text("云天氣 v${BuildConfig.VERSION_NAME}", color = Color.White, fontSize = 16.sp)
-                Text("天氣與空氣品質資料：Open-Meteo", color = Soft, fontSize = 12.sp)
+                Text("天氣與空氣品質資料：Open-Meteo；鄉鎮市區界線：內政部開放資料", color = Soft, fontSize = 12.sp)
             }
             Spacer(Modifier.height(40.dp))
         }
