@@ -29,7 +29,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var useGps by mutableStateOf(store.useGps)
         private set
 
-    init { reload() }
+    init {
+        reload()
+        // load the township table in the background so searching feels instant
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) { tw.rcj811.yunweather.data.TwTowns.all(app) }
+    }
 
     fun reload() {
         cities = store.all()
@@ -42,6 +46,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             refreshing = true
             try {
+                Repository.fixSavedPlaces(ctx)
                 if (withGps) Repository.updateGps(ctx)
                 reload()
                 val before = System.currentTimeMillis()

@@ -58,6 +58,7 @@ import tw.rcj811.yunweather.BuildConfig
 import tw.rcj811.yunweather.data.AppSettings
 import tw.rcj811.yunweather.data.City
 import tw.rcj811.yunweather.data.TaiwanCities
+import tw.rcj811.yunweather.data.TwTowns
 import tw.rcj811.yunweather.data.WeatherApi
 import tw.rcj811.yunweather.data.WeatherInfo
 import tw.rcj811.yunweather.widget.WidgetUpdater
@@ -146,6 +147,7 @@ fun CityManagerScreen(vm: MainViewModel, onBack: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddCityScreen(onBack: () -> Unit, onPick: (City) -> Unit) {
+    val ctx = LocalContext.current
     var q by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<City>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
@@ -162,11 +164,24 @@ private fun AddCityScreen(onBack: () -> Unit, onPick: (City) -> Unit) {
             OutlinedTextField(
                 value = q, onValueChange = { q = it },
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
-                placeholder = { Text("搜尋鄉鎮、區域或景點，例如：板橋、礁溪") },
+                placeholder = { Text("搜尋鄉鎮市區，例如：鼓山、板橋、礁溪") },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Filled.Close, "清除") } },
                 singleLine = true,
             )
+            val towns = remember(q) { if (q.isBlank()) emptyList() else TwTowns.search(ctx, q).take(30) }
+            if (towns.isNotEmpty()) {
+                Section("鄉鎮市區")
+                towns.forEach { t ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(t.toCity()) }.padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.LocationOn, null, tint = Color(0xFFFFC857))
+                        Text(t.name, color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(start = 10.dp))
+                    }
+                }
+            }
             val local = TaiwanCities.all.filter { q.isBlank() || it.name.contains(q.trim()) || it.name.replace("臺", "台").contains(q.trim()) }
             if (local.isNotEmpty()) {
                 Section("縣市")
@@ -182,7 +197,7 @@ private fun AddCityScreen(onBack: () -> Unit, onPick: (City) -> Unit) {
             }
             if (searching) Text("搜尋中…", color = Soft, modifier = Modifier.padding(20.dp))
             if (results.isNotEmpty()) {
-                Section("搜尋結果")
+                Section("其他地點（村里、景點，可能有同名的地方，請看清楚縣市）")
                 results.forEach { c ->
                     Row(
                         Modifier.fillMaxWidth().clickable { onPick(c) }.padding(horizontal = 20.dp, vertical = 12.dp),
