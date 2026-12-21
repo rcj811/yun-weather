@@ -17,20 +17,24 @@ android {
         versionCode = vCode
         versionName = vName
     }
+    // 簽名鑰匙：CI 用秘密設定 KEYSTORE_PASS 解開加密的 yun-release.jks.enc；沒有時退回除錯簽名
+    val ksFile = System.getenv("KEYSTORE_FILE")?.let { file(it) }
+    val ksPass = System.getenv("KEYSTORE_PASS")
     signingConfigs {
-        create("release") {
-            storeFile = file("yun-release.jks")
-            storePassword = "yunweather2026"
-            keyAlias = "yun"
-            keyPassword = "yunweather2026"
+        if (ksFile != null && ksFile.exists() && !ksPass.isNullOrEmpty()) {
+            create("release") {
+                storeFile = ksFile
+                storePassword = ksPass
+                keyAlias = "yun"
+                keyPassword = ksPass
+            }
         }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
-        debug { signingConfig = signingConfigs.getByName("release") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

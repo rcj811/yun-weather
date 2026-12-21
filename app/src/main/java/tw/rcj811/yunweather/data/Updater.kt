@@ -15,11 +15,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 線上更新：到公開的下載專案（只放 APK，不放程式碼）查最新版，下載後交給系統安裝。
+ * 線上更新：到公開的 GitHub 專案 rcj811/yun-weather 查最新版，下載後交給系統安裝。
  * 版本號 v1.0.N 的 N 就是 versionCode。
  */
 object Updater {
-    const val REPO = "rcj811/yun-weather-app"
+    const val REPO = "rcj811/yun-weather"
 
     data class Info(val version: String, val code: Int, val url: String, val sizeBytes: Long)
 
