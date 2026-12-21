@@ -42,10 +42,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         useGps = store.useGps
     }
 
-    fun refresh(withGps: Boolean = true) {
-        if (refreshing) return
+    private var busy = false
+
+    /** 打開或切回 App 時：資料超過 10 分鐘就在背景默默更新（不顯示轉圈） */
+    fun refreshIfStale(maxAgeMs: Long = 10 * 60_000L) {
+        val now = System.currentTimeMillis()
+        val stale = cities.isEmpty() || cities.any { (weather[it.id]?.fetchedAt ?: 0L) < now - maxAgeMs }
+        if (stale) refresh(withGps = true, quiet = true)
+    }
+
+    fun refresh(withGps: Boolean = true, quiet: Boolean = false) {
+        if (busy) return
+        busy = true
         viewModelScope.launch {
-            refreshing = true
+            if (!quiet) refreshing = true
             try {
                 Repository.fixSavedPlaces(ctx)
                 if (withGps) Repository.updateGps(ctx)
@@ -54,10 +64,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val m = Repository.refreshAll(ctx, cities)
                 weather.putAll(m)
                 val stale = cities.count { (m[it.id]?.fetchedAt ?: 0L) < before }
-                if (stale > 0) message = if (m.isEmpty()) "無法連線，請檢查網路" else "部分城市更新失敗，顯示上次資料"
+                if (stale > 0 && !quiet) message = if (m.isEmpty()) "無法連線，請檢查網路" else "部分城市更新失敗，顯示上次資料"
                 WidgetUpdater.updateAll(ctx)
             } finally {
                 refreshing = false
+                busy = false
             }
         }
     }

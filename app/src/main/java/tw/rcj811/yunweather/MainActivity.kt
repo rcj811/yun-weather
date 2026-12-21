@@ -93,6 +93,22 @@ class MainActivity : ComponentActivity() {
                     }
                     vm.updater.check(auto = true)
                 }
+                // keep the weather fresh while the app is open: every time it comes back to the
+                // foreground, and every 15 minutes while it stays open
+                val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+                androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+                    val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                        if (e == androidx.lifecycle.Lifecycle.Event.ON_START) vm.refreshIfStale()
+                    }
+                    lifecycleOwner.lifecycle.addObserver(obs)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+                }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        kotlinx.coroutines.delay(15 * 60_000L)
+                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) vm.refreshIfStale(14 * 60_000L)
+                    }
+                }
 
                 BackHandler(enabled = screen != "main") { screen = "main" }
                 when (screen) {

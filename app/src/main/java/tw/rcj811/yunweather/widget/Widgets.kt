@@ -51,19 +51,28 @@ object WidgetUpdater {
     fun updateAll(ctx: Context) {
         val mgr = AppWidgetManager.getInstance(ctx)
         providers.forEachIndexed { i, cls ->
+            // launchers report the portrait size as (minWidth, maxHeight) and the landscape size as (maxWidth, minHeight);
+            // give the launcher one layout for each orientation so it switches by itself when the tablet rotates
             for (id in mgr.getAppWidgetIds(ComponentName(ctx, cls))) {
                 val o = mgr.getAppWidgetOptions(id)
-                val w = avg(o, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
-                val h = avg(o, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-                mgr.updateAppWidget(id, buildFor(ctx, i, w, h))
+                val lw = pick(o, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+                val lh = pick(o, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+                val pw = pick(o, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+                val ph = pick(o, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+                val views = RemoteViews(buildFor(ctx, i, lw, lh), buildFor(ctx, i, pw, ph))
+                mgr.updateAppWidget(id, views)
             }
         }
     }
 
-    private fun avg(o: Bundle, a: String, b: String): Float {
-        val x = o.getInt(a, 0); val y = o.getInt(b, 0)
-        return when { x > 0 && y > 0 -> (x + y) / 2f; x > 0 -> x.toFloat(); else -> y.toFloat() }
+    private fun pick(o: Bundle, first: String, fallback: String): Float {
+        val x = o.getInt(first, 0)
+        return if (x > 0) x.toFloat() else o.getInt(fallback, 0).toFloat()
     }
+
+    /** 每種小工具在倍率 1 時，內容（不含上下留白）大約需要的高度 dp，用來保證字不會被切掉 */
+    private val contentH = floatArrayOf(112f, 92f, 64f, 0f)
+    private val padV = floatArrayOf(28f, 32f, 8f, 32f)
 
     private fun id(ctx: Context, name: String) = ctx.resources.getIdentifier(name, "id", ctx.packageName)
     private fun drawable(ctx: Context, name: String) = ctx.resources.getIdentifier(name, "drawable", ctx.packageName)
@@ -73,8 +82,9 @@ object WidgetUpdater {
         val rv = RemoteViews(ctx.packageName, layouts[kind])
         val (city, w) = Repository.primary(ctx)
         val user = AppSettings(ctx).widgetScale
-        val sizeK = if (widthDp > 0 && heightDp > 0) minOf(widthDp / baseW[kind], heightDp / baseH[kind]).coerceIn(0.85f, 2.4f) else 1f
-        val k = sizeK * user
+        val sizeK = if (widthDp > 0 && heightDp > 0) minOf(widthDp / baseW[kind], heightDp / baseH[kind]).coerceIn(0.75f, 2.4f) else 1f
+        var k = sizeK * user
+        if (heightDp > 0 && contentH[kind] > 0) k = minOf(k, ((heightDp - padV[kind]) / contentH[kind]).coerceAtLeast(0.6f))
 
         fun text(name: String, value: String?, sp: Float) {
             val vid = id(ctx, name)
@@ -118,7 +128,10 @@ object WidgetUpdater {
         val d = w.today
         val cond = WeatherInfo.conditionText(w) + (d?.let { " ↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "")
         if (kind != 2) {
-            val condShown = if (kind == 0) WeatherInfo.conditionText(w) + (d?.let { "\n↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "") else cond
+            val pop = d?.pop ?: 0
+            val popTxt = if (pop > 0) "  ☂${pop}%" else ""
+            val condShown = if (kind == 0) WeatherInfo.conditionText(w) + popTxt + (d?.let { "\n↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "")
+                else cond + popTxt
             text("cond", condShown, condSp)
             icon("icon", WeatherInfo.icon(w.current.code, w.current.isDay), floatArrayOf(40f, 44f, 0f, 60f)[kind])
         }

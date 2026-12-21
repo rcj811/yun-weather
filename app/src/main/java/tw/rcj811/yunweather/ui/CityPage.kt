@@ -148,7 +148,7 @@ private fun Hero(city: City, w: Weather?, scene: Scene, code: Int, animate: Bool
                     WeatherInfo.conditionText(w) + (d?.let { "　↑${WeatherInfo.deg(it.tMax)}  ↓${WeatherInfo.deg(it.tMin)}" } ?: ""),
                     color = Color.White, fontSize = 18.sp, style = TextStyle(shadow = shadow),
                 )
-                Text("體感 ${WeatherInfo.deg(w.current.feels)}　濕度 ${w.current.humidity}%", color = Soft, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                Text("體感 ${WeatherInfo.deg(w.current.feels)}　濕度 ${w.current.humidity}%　今日降雨 ${d?.pop ?: 0}%", color = Soft, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
     }
