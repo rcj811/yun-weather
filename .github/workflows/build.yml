@@ -66,7 +66,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu guest -memory 4096 -noaudio -no-boot-anim -camera-back none
           script: bash ci/emulator-test.sh
       - name: 上傳截圖到 ci-screenshots 分支
         if: always()

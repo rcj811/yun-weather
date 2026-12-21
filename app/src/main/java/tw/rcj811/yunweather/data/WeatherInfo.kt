@@ -257,7 +257,11 @@ object WeatherInfo {
     fun summary(w: Weather): String {
         val d = w.today ?: return text(w.current.code)
         val sb = StringBuilder()
-        sb.append("今天${text(d.code)}，氣溫 ${d.tMin.roundToInt()}～${d.tMax.roundToInt()}°C")
+        val nowTxt = text(w.current.code)
+        val dayTxt = text(d.code)
+        if (nowTxt == dayTxt) sb.append("今天${dayTxt}")
+        else sb.append("目前${nowTxt}，今天稍後${if (kind(d.code).ordinal > kind(w.current.code).ordinal) "轉" else "為"}${dayTxt}")
+        sb.append("，氣溫 ${d.tMin.roundToInt()}～${d.tMax.roundToInt()}°C")
         if (d.pop >= 10) sb.append("，降雨機率 ${d.pop}%")
         sb.append("。")
         val rainHour = w.hourly.drop(1).take(12).firstOrNull { it.pop >= 60 }
