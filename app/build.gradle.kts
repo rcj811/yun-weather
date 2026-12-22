@@ -11,7 +11,7 @@ android {
     namespace = "tw.rcj811.yunweather"
     compileSdk = 35
     defaultConfig {
-        applicationId = "tw.rcj811.yunweather"
+        applicationId = "tw.rcj811.yuntianqi"
         minSdk = 26
         targetSdk = 35
         versionCode = vCode

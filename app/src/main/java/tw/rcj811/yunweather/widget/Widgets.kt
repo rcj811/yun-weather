@@ -74,8 +74,10 @@ object WidgetUpdater {
     private val contentH = floatArrayOf(112f, 92f, 64f, 0f)
     private val padV = floatArrayOf(28f, 32f, 8f, 32f)
 
-    private fun id(ctx: Context, name: String) = ctx.resources.getIdentifier(name, "id", ctx.packageName)
-    private fun drawable(ctx: Context, name: String) = ctx.resources.getIdentifier(name, "drawable", ctx.packageName)
+    @Suppress("UNUSED_PARAMETER")
+    private fun id(ctx: Context, name: String) = R.id::class.java.getField(name).getInt(null)
+    @Suppress("UNUSED_PARAMETER")
+    private fun drawable(ctx: Context, name: String) = R.drawable::class.java.getField(name).getInt(null)
 
     /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張；widthDp/heightDp 為小工具實際大小（0 = 未知） */
     fun buildFor(ctx: Context, kind: Int, widthDp: Float = 0f, heightDp: Float = 0f): RemoteViews {

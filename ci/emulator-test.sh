@@ -1,12 +1,12 @@
 #!/bin/bash
 # 在模擬器上安裝、開啟 App，並截圖各畫面
 set -x
-PKG=tw.rcj811.yunweather
+PKG=tw.rcj811.yuntianqi
 APK=$(ls apk/*.apk | head -1)
 mkdir -p shots
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 alive() { adb get-state >/dev/null 2>&1 || { echo "::error::模擬器不見了（模擬器本身當掉，不是 App 的問題）"; exit 1; }; }
-start() { alive; adb shell am start -S -n $PKG/.MainActivity "$@"; }
+start() { alive; adb shell am start -S -n $PKG/tw.rcj811.yunweather.MainActivity "$@"; }
 
 adb install -r "$APK" || exit 1
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p; done
