@@ -27,6 +27,10 @@ android {
                 storePassword = ksPass
                 keyAlias = "yun"
                 keyPassword = ksPass
+                // sign with every scheme so older / customised installers (some phone brands) accept it
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
