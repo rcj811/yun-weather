@@ -104,9 +104,6 @@ object WidgetUpdater {
         val rv = RemoteViews(ctx.packageName, R.layout.widget_base)
         val (city, w) = Repository.primary(ctx)
         val user = AppSettings(ctx).widgetScale.coerceIn(0.6f, 1.8f)
-        // the user's font-size choice: lay out as if the widget were smaller/larger; the picture is stretched to the real size
-        val wDp = if (widthDp > 0) widthDp / user else 0f
-        val hDp = if (heightDp > 0) heightDp / user else 0f
 
         val open = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -119,7 +116,7 @@ object WidgetUpdater {
         for (f in 0 until FRAMES) rv.setImageViewResource(frameIds[f], frameRes(set, f))
 
         val name = if (kind == 0 && city.name.contains(' ')) city.name.substringAfterLast(' ') else city.name
-        val r = WidgetRenderer.render(ctx, kind, wDp, hDp, dataFor(w, name))
+        val r = WidgetRenderer.render(ctx, kind, widthDp, heightDp, dataFor(w, name), user)
         rv.setImageViewBitmap(R.id.overlay, r.bitmap)
 
         rv.setViewVisibility(R.id.clockWide, if (r.clock == ClockMode.WIDE) View.VISIBLE else View.GONE)

@@ -108,7 +108,7 @@ object WidgetRenderer {
     // ---------------------------------------------------------------- public
     // one at a time: the measuring paint and icon cache are shared, and updates can arrive from several threads
     @Synchronized
-    fun render(ctx: Context, kind: Int, widthDp: Float, heightDp: Float, data: WData?): Rendered {
+    fun render(ctx: Context, kind: Int, widthDp: Float, heightDp: Float, data: WData?, userScale: Float = 1f): Rendered {
         val w = if (widthDp > 40f) widthDp else defaultSize[kind][0]
         val h = if (heightDp > 30f) heightDp else defaultSize[kind][1]
         val density = ctx.resources.displayMetrics.density
@@ -125,9 +125,10 @@ object WidgetRenderer {
                 KIND_HOURLY -> hourly(w, h, data, f) to ClockMode.NONE
                 else -> large(w, h, data, f) to ClockMode.NONE
             }
-            var f = 1f
+            // start from the user's font-size choice; whatever does not fit is shrunk again
+            var f = userScale
             var res = layout(f)
-            while (res.first.overflow && f >= 0.45f) {
+            while (res.first.overflow && f >= 0.4f) {
                 f *= 0.92f
                 res = layout(f)
             }
@@ -208,9 +209,9 @@ object WidgetRenderer {
         val innerW = w - 2 * pad
         if (w / h < 1.45f) {
             // square: city + icon on top, temperature, condition, range at the bottom
-            val iconS = min(h * 0.26f, w * 0.30f) * f
+            val iconS = min(h * 0.26f, w * 0.30f) * min(f, 1.1f)
             b.icon(d.icon, w - pad - iconS, pad, iconS)
-            val cityMax = min(h * 0.105f, iconS * 0.6f) * max(f, 0.8f)
+            val cityMax = min(h * 0.105f * max(f, 0.8f), iconS * 0.6f)
             val city = cityText(d.city, innerW - iconS - pad * 0.4f, cityMax, tfMed)
             val cityS = fit(city, innerW - iconS - pad * 0.4f, cityMax, 6f, tfMed)
             b.text(city, pad, pad + ascent(cityS, tfMed), cityS, tfMed, maxW = innerW - iconS - pad * 0.4f)
@@ -226,11 +227,11 @@ object WidgetRenderer {
             val top2 = b2 - ascent(s2, tfReg)
             // temperature fills what is left between the icon row and the condition line
             val avail = top2 - (pad + iconS) - h * 0.02f
-            var ts = fit(d.temp, innerW, h * 0.40f * f, 10f, tfLight)
+            var ts = fit(d.temp, innerW, h * 0.40f * min(f, 1.25f), 10f, tfLight)
             ts = min(ts, avail / 0.80f)
             val tBase = top2 - h * 0.03f
             b.text(d.temp, pad - ts * 0.04f, tBase, ts, tfLight)
-            if (ts < 14f || avail < 10f) b.overflow = true
+            if (ts < h * 0.24f || avail < 10f) b.overflow = true
         } else {
             // wide: temperature + text on the left, icon + city on the right
             val leftW = w * 0.56f - pad
@@ -254,7 +255,7 @@ object WidgetRenderer {
             var ts = fit(d.temp, leftW, h * 0.48f * f, 10f, tfLight)
             ts = min(ts, avail / 0.82f)
             b.text(d.temp, pad - ts * 0.04f, top2 - h * 0.03f, ts, tfLight)
-            if (ts < 14f || iconS + lineH(cityS, tfMed) + (if (d.pop > 0) lineH(popS, tfReg) else 0f) > h - 2 * pad) b.overflow = true
+            if (ts < h * 0.28f || iconS + lineH(cityS, tfMed) + (if (d.pop > 0) lineH(popS, tfReg) else 0f) > h - 2 * pad) b.overflow = true
         }
         return b
     }
@@ -283,7 +284,7 @@ object WidgetRenderer {
             b.text(d.cond, w - pad, y + ascent(s2, tfReg), s2, tfReg, Paint.Align.RIGHT, maxW = rightW); y += lineH(s2, tfReg) + gap
             b.text(range, w - pad, y + ascent(s3, tfReg), s3, tfReg, Paint.Align.RIGHT, WHITE, rightW); y += lineH(s3, tfReg) + gap
             b.text(city, w - pad, y + ascent(s4, tfMed), s4, tfMed, Paint.Align.RIGHT, WHITE, rightW)
-            if (topRowH < rowH * 0.3f) b.overflow = true
+            if (topRowH < rowH * 0.36f) b.overflow = true
             return b to ClockMode.WIDE
         }
         // squarish: clock and date above, two weather lines below
@@ -321,7 +322,7 @@ object WidgetRenderer {
 
         val x0 = leftW + pad * 0.3f
         val avail = w - x0 - pad * 0.6f
-        val n = (avail / 44f).toInt().coerceIn(2, 6).coerceAtMost(d.hours.size)
+        val n = (avail / (44f * max(f, 1f))).toInt().coerceIn(2, 6).coerceAtMost(d.hours.size)
         if (n <= 0) return b
         val cw = avail / n
         var s1 = h * 0.16f * f; var s3 = h * 0.18f * f; var iconS = min(h * 0.33f * f, cw * 0.7f)
@@ -362,7 +363,7 @@ object WidgetRenderer {
         // hourly strip
         val withDays = h >= 215f
         val stripH = if (withDays) h * 0.23f * f else h - pad - y
-        val n = (innerW / 46f).toInt().coerceIn(3, 6).coerceAtMost(d.hours.size)
+        val n = (innerW / (46f * max(f, 1f))).toInt().coerceIn(3, 6).coerceAtMost(d.hours.size)
         if (n > 0) {
             b.panel(RectF(pad, y, w - pad, y + stripH), min(14f, stripH * 0.18f), 0x40000000)
             val cw = innerW / n
@@ -384,14 +385,14 @@ object WidgetRenderer {
         // daily rows
         if (!withDays) return b
         val remain = h - pad - y
-        val rows = (remain / max(20f, h * 0.064f)).toInt().coerceIn(0, 5).coerceAtMost(d.days.size)
+        val rows = (remain / (max(17f, h * 0.064f) * f)).toInt().coerceIn(0, 5).coerceAtMost(d.days.size)
         if (rows < min(3, d.days.size)) b.overflow = true
         if (rows > 0) {
             b.panel(RectF(pad, y, w - pad, h - pad), min(14f, h * 0.04f), 0x40000000)
             val rh = remain / rows
             val inset = innerW * 0.035f
             val nameW = innerW * 0.22f
-            val rs = min(rh * 0.56f, h * 0.05f)
+            val rs = min(rh * 0.56f, h * 0.05f * max(f, 1f))
             val di = min(rh * 0.92f, rs * 1.8f)
             for (i in 0 until rows) {
                 val day = d.days[i]
