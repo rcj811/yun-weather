@@ -32,7 +32,34 @@ data class Current(
     val precip: Double,
 )
 
-data class Hourly(val time: Long, val temp: Double, val pop: Int, val code: Int, val isDay: Boolean)
+data class Hourly(
+    val time: Long, val temp: Double, val pop: Int, val code: Int, val isDay: Boolean,
+    val feels: Double = 0.0, val hum: Int = 0, val precip: Double = 0.0, val cloud: Int = 0,
+    val ws: Double = 0.0, val wd: Int = 0, val wg: Double = 0.0,
+    val uv: Double = 0.0, val vis: Double = 10000.0, val p: Double = 1013.0, val dew: Double = 0.0,
+) {
+    fun row(): JSONArray = JSONArray(listOf(time, temp, pop, code, if (isDay) 1 else 0, feels, hum, precip, cloud, ws, wd, wg, uv, vis, p, dew))
+
+    companion object {
+        fun from(a: JSONArray) = Hourly(
+            a.getLong(0), a.getDouble(1), a.getInt(2), a.getInt(3), a.getInt(4) == 1, a.getDouble(5), a.getInt(6), a.getDouble(7),
+            a.getInt(8), a.getDouble(9), a.getInt(10), a.getDouble(11), a.getDouble(12), a.getDouble(13), a.getDouble(14), a.getDouble(15),
+        )
+    }
+}
+
+/** 最近海域的海況；tide 是逐時潮位（公尺） */
+data class Marine(val place: String, val wave: Double, val period: Double, val sst: Double, val waveMax: Double, val tide: List<Pair<Long, Double>>) {
+    fun toJson(): JSONObject = JSONObject().put("place", place).put("wave", wave).put("period", period).put("sst", sst).put("max", waveMax)
+        .put("t", JSONArray(tide.map { it.first })).put("h", JSONArray(tide.map { it.second }))
+
+    companion object {
+        fun fromJson(o: JSONObject): Marine {
+            val t = o.getJSONArray("t"); val h = o.getJSONArray("h")
+            return Marine(o.getString("place"), o.getDouble("wave"), o.getDouble("period"), o.getDouble("sst"), o.getDouble("max"), (0 until t.length()).map { t.getLong(it) to h.getDouble(it) })
+        }
+    }
+}
 
 data class Daily(
     val date: Long,
@@ -58,6 +85,9 @@ data class Weather(
     val visibilityKm: Double,
     val dewPoint: Double,
     val air: Air?,
+    /** 今天 0 時起每小時的完整資料（舊快取可能是空的） */
+    val all: List<Hourly> = emptyList(),
+    val marine: Marine? = null,
 ) {
     val today: Daily? get() = daily.firstOrNull()
 
@@ -82,6 +112,8 @@ data class Weather(
                 )
             }
         })
+        o.put("all", JSONArray().apply { all.forEach { put(it.row()) } })
+        marine?.let { o.put("marine", it.toJson()) }
         air?.let { o.put("air", JSONObject().put("aqi", it.aqi).put("pm25", it.pm25).put("pm10", it.pm10)) }
         return o
     }
@@ -111,6 +143,8 @@ data class Weather(
             return Weather(
                 o.getLong("fetchedAt"), o.getInt("utcOffset"), cur, hourly, daily,
                 o.getDouble("uv"), o.getDouble("vis"), o.getDouble("dew"), air,
+                o.optJSONArray("all")?.let { a -> (0 until a.length()).map { Hourly.from(a.getJSONArray(it)) } } ?: emptyList(),
+                o.optJSONObject("marine")?.let { Marine.fromJson(it) },
             )
         }
     }

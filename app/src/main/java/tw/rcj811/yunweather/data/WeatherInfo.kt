@@ -232,13 +232,7 @@ object WeatherInfo {
     }
 
     /** 月齡 0..1（0=新月, 0.5=滿月） */
-    fun moonPhase(epochMs: Long): Double {
-        val synodic = 29.530588853
-        val knownNew = 947182440000.0 // 2000-01-06 18:14 UTC
-        val days = (epochMs - knownNew) / 86400000.0
-        val p = (days / synodic) % 1.0
-        return if (p < 0) p + 1 else p
-    }
+    fun moonPhase(epochMs: Long): Double = Astro.phase(epochMs / 1000.0)
 
     fun moonName(p: Double): String = when {
         p < 0.03 || p > 0.97 -> "新月"

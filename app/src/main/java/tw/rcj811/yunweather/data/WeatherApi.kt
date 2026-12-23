@@ -38,10 +38,11 @@ object WeatherApi {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${f(lat)}&longitude=${f(lon)}" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code," +
             "cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-            "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,uv_index,visibility,dew_point_2m" +
+            "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,uv_index,visibility,dew_point_2m," +
+            "apparent_temperature,relative_humidity_2m,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset," +
             "uv_index_max,wind_speed_10m_max" +
-            "&timezone=auto&timeformat=unixtime&forecast_days=8"
+            "&timezone=auto&timeformat=unixtime&forecast_days=10"
         val o = JSONObject(get(url))
         val offset = o.optInt("utc_offset_seconds", 8 * 3600)
         val c = o.getJSONObject("current")
@@ -73,6 +74,15 @@ object WeatherApi {
         val uvs = h.getJSONArray("uv_index")
         val vis = h.getJSONArray("visibility")
         val dews = h.getJSONArray("dew_point_2m")
+        val fe = h.getJSONArray("apparent_temperature"); val hu = h.getJSONArray("relative_humidity_2m"); val pr = h.getJSONArray("precipitation")
+        val cc = h.getJSONArray("cloud_cover"); val hw = h.getJSONArray("wind_speed_10m"); val hd = h.getJSONArray("wind_direction_10m")
+        val hg = h.getJSONArray("wind_gusts_10m"); val hp = h.getJSONArray("pressure_msl")
+        val all = (0 until ht.length()).filter { !temps.isNull(it) }.map {
+            Hourly(
+                ht.getLong(it), temps.d(it), pops.n(it), codes.n(it), days.n(it, 1) == 1, fe.d(it), hu.n(it), pr.d(it), cc.n(it),
+                hw.d(it), hd.n(it), hg.d(it), uvs.d(it), vis.d(it, 10000.0), hp.d(it, 1013.0), dews.d(it),
+            )
+        }
         val hourly = (i0 until minOf(i0 + 25, ht.length())).map {
             Hourly(ht.getLong(it), temps.d(it), pops.n(it), codes.n(it), days.n(it, 1) == 1)
         }
@@ -86,10 +96,11 @@ object WeatherApi {
         val ss = d.getJSONArray("sunset")
         val duv = d.getJSONArray("uv_index_max")
         val dw = d.getJSONArray("wind_speed_10m_max")
-        val daily = (0 until minOf(8, dt.length())).map {
+        val daily = (0 until minOf(10, dt.length())).map {
             Daily(dt.getLong(it), dc.n(it), dmax.d(it), dmin.d(it), dpop.n(it), sr.l(it), ss.l(it), duv.d(it), dw.d(it))
         }
         val air = try { fetchAir(lat, lon) } catch (e: Exception) { null }
+        val marine = try { fetchMarine(lat, lon) } catch (e: Exception) { null }
         Weather(
             fetchedAt = System.currentTimeMillis(),
             utcOffset = offset,
@@ -100,6 +111,36 @@ object WeatherApi {
             visibilityKm = vis.d(i0, 10000.0) / 1000.0,
             dewPoint = dews.d(i0),
             air = air,
+            all = all,
+            marine = marine,
+        )
+    }
+
+    /** 沿海代表點：內陸也看得到最近海域的浪與潮汐 */
+    private val coasts = listOf(
+        Triple("基隆外海", 25.20, 121.75), Triple("淡水外海", 25.22, 121.35), Triple("桃園外海", 25.10, 121.05), Triple("新竹外海", 24.85, 120.85),
+        Triple("苗栗外海", 24.60, 120.62), Triple("臺中外海", 24.30, 120.40), Triple("彰化外海", 23.98, 120.22), Triple("雲林外海", 23.72, 120.08),
+        Triple("嘉義外海", 23.38, 120.02), Triple("臺南外海", 22.98, 120.05), Triple("高雄外海", 22.60, 120.20), Triple("屏東外海", 22.38, 120.38),
+        Triple("墾丁外海", 21.88, 120.80), Triple("臺東外海", 22.73, 121.22), Triple("花蓮外海", 23.97, 121.68), Triple("宜蘭外海", 24.82, 121.90),
+        Triple("澎湖外海", 23.50, 119.55), Triple("金門外海", 24.38, 118.30), Triple("馬祖外海", 26.15, 119.98), Triple("蘭嶼外海", 22.02, 121.50), Triple("綠島外海", 22.66, 121.45),
+    )
+
+    private fun fetchMarine(lat: Double, lon: Double): Marine? {
+        fun dist(c: Triple<String, Double, Double>): Double { val a = c.second - lat; val b = (c.third - lon) * 0.915; return a * a + b * b }
+        val c = coasts.minByOrNull { dist(it) }!!
+        if (dist(c) > 1.2) return null
+        val url = "https://marine-api.open-meteo.com/v1/marine?latitude=${f(c.second)}&longitude=${f(c.third)}" +
+            "&current=wave_height,wave_period,sea_surface_temperature&hourly=wave_height,sea_level_height_msl" +
+            "&timezone=auto&timeformat=unixtime&forecast_days=3&cell_selection=sea"
+        val o = JSONObject(get(url))
+        val cur = o.getJSONObject("current")
+        if (cur.isNull("wave_height")) return null
+        val h = o.getJSONObject("hourly"); val t = h.getJSONArray("time"); val wh = h.getJSONArray("wave_height"); val sl = h.getJSONArray("sea_level_height_msl")
+        val now = System.currentTimeMillis() / 1000
+        val next = (0 until t.length()).filter { t.getLong(it) in (now - 3600)..(now + 86400) }
+        return Marine(
+            c.first, cur.getDouble("wave_height"), cur.optDouble("wave_period", 0.0), cur.optDouble("sea_surface_temperature", 0.0).let { if (it.isNaN()) 0.0 else it },
+            next.maxOfOrNull { wh.d(it) } ?: 0.0, (0 until t.length()).filter { !sl.isNull(it) }.map { t.getLong(it) to sl.getDouble(it) },
         )
     }
 

@@ -34,7 +34,7 @@ jobs:
       - name: 編譯 APK
         env:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
-        run: gradle :app:assembleRelease -PversionCode=${{ github.run_number }} -PversionName=${{ steps.v.outputs.ver }} --stacktrace
+        run: gradle :app:testReleaseUnitTest :app:assembleRelease -PversionCode=${{ github.run_number }} -PversionName=${{ steps.v.outputs.ver }} --stacktrace
       - run: |
           mkdir out
           cp app/build/outputs/apk/release/app-release.apk "out/yun-weather-v${{ steps.v.outputs.ver }}.apk"

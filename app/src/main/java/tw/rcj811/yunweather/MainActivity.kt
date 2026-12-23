@@ -54,7 +54,13 @@ import tw.rcj811.yunweather.data.AppSettings
 import tw.rcj811.yunweather.data.Scene
 import tw.rcj811.yunweather.data.WeatherInfo
 import tw.rcj811.yunweather.ui.CityManagerScreen
+import tw.rcj811.yunweather.ui.BottomTabs
+import tw.rcj811.yunweather.ui.ChartsTab
 import tw.rcj811.yunweather.ui.CityPage
+import tw.rcj811.yunweather.ui.DailyTab
+import tw.rcj811.yunweather.ui.DayDetail
+import tw.rcj811.yunweather.ui.HourlyTab
+import tw.rcj811.yunweather.ui.WindTab
 import tw.rcj811.yunweather.ui.MainViewModel
 import tw.rcj811.yunweather.ui.SettingsScreen
 import tw.rcj811.yunweather.ui.UpdateDialogs
@@ -64,6 +70,8 @@ class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
     private var startScreen by mutableStateOf("main")
     private var forcedScene by mutableStateOf<Scene?>(null)
+    private var startTab by mutableStateOf(0)
+    private var startDay by mutableStateOf(-1)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -122,7 +130,7 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     "widgets" -> WidgetPreviewScreen { screen = "settings" }
-                    else -> MainScreen(vm, animate, forcedScene, onCities = { screen = "cities" }, onSettings = { screen = "settings" })
+                    else -> MainScreen(vm, animate, forcedScene, startTab, startDay, onCities = { screen = "cities" }, onSettings = { screen = "settings" })
                 }
                 UpdateDialogs(vm.updater)
             }
@@ -144,15 +152,20 @@ class MainActivity : ComponentActivity() {
             return
         }
         i?.getStringExtra("screen")?.let { startScreen = it }
+        startTab = i?.getIntExtra("tab", 0) ?: 0
+        startDay = i?.getIntExtra("day", -1) ?: -1
         forcedScene = i?.getStringExtra("scene")?.let { s -> Scene.entries.firstOrNull { it.name == s } }
     }
 }
 
 @Composable
-private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, onCities: () -> Unit, onSettings: () -> Unit) {
+private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, startTab: Int, startDay: Int, onCities: () -> Unit, onSettings: () -> Unit) {
     val cities = vm.cities
     val pager = rememberPagerState(pageCount = { cities.size })
     val snack = remember { SnackbarHostState() }
+    var tab by rememberSaveable(startTab) { mutableStateOf(startTab) }
+    var day by rememberSaveable(startDay) { mutableStateOf(startDay) }
+    BackHandler(enabled = day >= 0 || tab != 0) { if (day >= 0) day = -1 else tab = 0 }
     LaunchedEffect(vm.message) {
         vm.message?.let { snack.showSnackbar(it); vm.message = null }
     }
@@ -163,14 +176,23 @@ private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, onCi
     }
     val bg by animateColorAsState(Color(sceneFor(pager.currentPage).first.bg), tween(600), label = "bg")
     Box(Modifier.fillMaxSize().background(bg)) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
+        if (tab == 0) HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
             val city = cities.getOrNull(page) ?: return@HorizontalPager
             val (scene, code) = sceneFor(page)
             CityPage(
                 city = city, weather = vm.weather[city.id], scene = scene, code = code,
                 animate = animate && page == pager.currentPage,
-                refreshing = vm.refreshing, onRefresh = { vm.refresh() },
+                refreshing = vm.refreshing, onRefresh = { vm.refresh() }, onDay = { day = it },
             )
+        } else cities.getOrNull(pager.currentPage.coerceAtMost(cities.size - 1))?.let { c ->
+            val s = sceneFor(pager.currentPage).first
+            val w = vm.weather[c.id]
+            when (tab) {
+                1 -> HourlyTab(c, w, s)
+                2 -> DailyTab(c, w, s) { day = it }
+                3 -> WindTab(c, w, s)
+                else -> ChartsTab(c, w, s)
+            }
         }
         Box(
             Modifier.fillMaxWidth().height(110.dp)
@@ -182,7 +204,7 @@ private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, onCi
         ) {
             IconButton(onClick = onCities) { Icon(Icons.Filled.Menu, "城市", tint = Color.White) }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
-                if (cities.size > 1) cities.indices.forEach { i ->
+                if (cities.size > 1 && tab == 0) cities.indices.forEach { i ->
                     Box(
                         Modifier.padding(3.dp).size(if (i == pager.currentPage) 8.dp else 6.dp).clip(CircleShape)
                             .background(Color.White.copy(alpha = if (i == pager.currentPage) 0.95f else 0.4f))
@@ -191,7 +213,9 @@ private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, onCi
             }
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "設定", tint = Color.White) }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(24.dp))
+        BottomTabs(tab, bg, Modifier.align(Alignment.BottomCenter)) { tab = it }
+        if (day >= 0) cities.getOrNull(pager.currentPage)?.let { c -> DayDetail(c, vm.weather[c.id], day, sceneFor(pager.currentPage).first, { day = it }) { day = -1 } }
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(24.dp).padding(bottom = 80.dp))
         Spacer(Modifier)
     }
 }

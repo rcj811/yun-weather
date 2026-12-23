@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,7 +65,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tw.rcj811.yunweather.BuildConfig
+import tw.rcj811.yunweather.data.Astro
 import tw.rcj811.yunweather.data.City
+import tw.rcj811.yunweather.data.Daily
+import tw.rcj811.yunweather.data.Insights
 import tw.rcj811.yunweather.data.Scene
 import tw.rcj811.yunweather.data.Weather
 import tw.rcj811.yunweather.data.WeatherInfo
@@ -89,10 +92,11 @@ fun CityPage(
     animate: Boolean,
     refreshing: Boolean,
     onRefresh: () -> Unit,
+    onDay: (Int) -> Unit,
 ) {
     val bg = Color(scene.bg)
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomSpace())) {
             item { Hero(city, weather, scene, code, animate, bg) }
             if (weather == null) {
                 item {
@@ -102,18 +106,44 @@ fun CityPage(
                     )
                 }
             } else {
+                val now24 = Insights.fromNow(weather, 24)
+                val full = now24.size > 12      // data saved by an older version has no hourly details until the next refresh
                 item { SummaryCard(weather) }
+                item { TomorrowCard(weather, onDay) }
+                item { DailyCard(weather, onDay) }
                 item { HourlyCard(weather) }
-                item { DailyCard(weather) }
-                item { DetailsGrid(weather) }
+                if (full) {
+                    item { RainCard(weather, now24) }
+                    item {
+                        val day = now24.filter { Insights.hour(it.time, weather.utcOffset) in 7..18 }.let { d -> d.filter { it.time < d.first().time + 12 * 3600 } }
+                        val night = now24.filter { Insights.hour(it.time, weather.utcOffset) in 19..23 }.take(5)
+                        val tomorrow = day.isNotEmpty() && Insights.dayStart(day.first().time, weather.utcOffset) > Insights.dayStart(now24.first().time, weather.utcOffset)
+                        ActivityCard(Insights.activities(day, night, (weather.daily.getOrNull(if (tomorrow) 2 else 1)?.pop ?: 0) >= 60), if (tomorrow) "明天白天適合做什麼" else "今天適合做什麼")
+                    }
+                    item { ClothesCard(now24.take(14).minOf { it.feels }, now24.take(14).maxOf { it.feels }) }
+                    item { ComfortCard(weather) }
+                    item { UvCard(weather, now24.take(13)) }
+                    item { WindCard(weather) }
+                    item { WindChartCard(weather, now24.take(13), "風・未來 12 小時") }
+                    item { DrivingCard(weather, now24.take(8)) }
+                    item { CloudCard(weather, now24) }
+                    item { PressureCard(weather) }
+                } else {
+                    item { DetailsGrid(weather) }
+                    item { WindCard(weather) }
+                }
                 weather.air?.let { a -> item { AqiCard(a.aqi, a.pm25, a.pm10) } }
-                item { SunMoonCard(weather, Color(scene.accent)) }
-                item { WindCard(weather) }
+                weather.today?.let { d ->
+                    item { SunMoonCard(weather, city, d, Color(scene.accent)) }
+                    item { PhotoCard(weather, city, d) }
+                }
+                item { RadarCard() }
+                weather.marine?.let { m -> item { MarineCard(m, weather.utcOffset) } }
                 item {
                     Text(
                         "資料來源 Open-Meteo　更新於 ${WeatherInfo.hhmm(weather.fetchedAt / 1000, weather.utcOffset)}　云天氣 v${BuildConfig.VERSION_NAME}",
                         color = Faint, fontSize = 11.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp).navigationBarsPadding(),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                 }
             }
@@ -246,13 +276,14 @@ private fun tempColor(t: Double): Color = when {
 }
 
 @Composable
-private fun DailyCard(w: Weather) {
+private fun DailyCard(w: Weather, onDay: (Int) -> Unit) {
     val days = w.daily.take(7)
     if (days.isEmpty()) return
     val lo = days.minOf { it.tMin }
     val hi = days.maxOf { it.tMax }
     GlassCard(Modifier.fillMaxWidth(), title = "未來 7 天") {
-        Text("色條代表當天氣溫範圍：左端是最低溫、右端是最高溫，條越長溫差越大；白點是現在的氣溫。", color = Faint, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(Insights.weekOutlook(days, w.utcOffset), color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(bottom = 10.dp))
+        Text("點一天可以看詳細。色條代表當天氣溫範圍：左端是最低溫、右端是最高溫，條越長溫差越大；白點是現在的氣溫。", color = Faint, fontSize = 12.sp, lineHeight = 17.sp)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("日期", color = Faint, fontSize = 11.sp, modifier = Modifier.width(48.dp))
             Text("天氣", color = Faint, fontSize = 11.sp, modifier = Modifier.width(30.dp))
@@ -262,7 +293,7 @@ private fun DailyCard(w: Weather) {
             Text("最高", color = Faint, fontSize = 11.sp, modifier = Modifier.width(34.dp))
         }
         days.forEachIndexed { i, d ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { onDay(i) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(48.dp)) {
                     Text(WeatherInfo.dayLabel(i, d.date, w.utcOffset), color = Color.White, fontSize = 15.sp)
                     Text(WeatherInfo.dateLabel(d.date, w.utcOffset), color = Faint, fontSize = 11.sp)
@@ -357,11 +388,12 @@ private fun AqiCard(aqi: Int, pm25: Double, pm10: Double) {
 }
 
 @Composable
-private fun SunMoonCard(w: Weather, accent: Color) {
-    val d = w.today ?: return
+internal fun SunMoonCard(w: Weather, city: City, d: Daily, accent: Color) {
+    val start = Insights.dayStart(d.date, w.utcOffset)
     val now = System.currentTimeMillis() / 1000
     val f = ((now - d.sunrise).toFloat() / (d.sunset - d.sunrise).coerceAtLeast(1)).coerceIn(0f, 1f)
-    val phase = WeatherInfo.moonPhase(System.currentTimeMillis())
+    val moonAt = if (now in start until start + 86400) now else start + 72000
+    val phase = remember(moonAt / 3600) { Astro.phase(moonAt.toDouble()) }
     GlassCard(Modifier.fillMaxWidth(), title = "日出日落與月相") {
         Canvas(Modifier.fillMaxWidth().height(110.dp)) {
             val r = minOf(size.width * 0.36f, size.height - 18.dp.toPx())
@@ -409,11 +441,26 @@ private fun SunMoonCard(w: Weather, accent: Color) {
                 Text("月面亮度 ${WeatherInfo.moonIllumination(phase)}%", color = Soft, fontSize = 12.sp)
             }
         }
+        val rise = remember(start, city.id) { Astro.moonrise(start, city.lat, city.lon) }
+        val set = remember(start, city.id) { Astro.moonset(start, city.lat, city.lon) }
+        Text(
+            "月出 ${rise?.let { WeatherInfo.hhmm(it, w.utcOffset) } ?: "當天無"}　月落 ${set?.let { WeatherInfo.hhmm(it, w.utcOffset) } ?: "當天無"}",
+            color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp),
+        )
+        val next = remember(start) { Astro.nextPhases(start) }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            next.forEach { (k, t) ->
+                Column(Modifier.weight(1f)) {
+                    Text(listOf("新月", "上弦月", "滿月", "下弦月")[k], color = Faint, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    Text(WeatherInfo.dateLabel(t, w.utcOffset), color = Color.White, fontSize = 15.sp)
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun WindCard(w: Weather) {
+internal fun WindCard(w: Weather) {
     val c = w.current
     val speed = c.windSpeed
     val duration = (6000 / (1 + speed / 6)).toInt().coerceIn(600, 8000)

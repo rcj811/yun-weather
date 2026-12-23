@@ -17,7 +17,13 @@ adb shell settings put global hide_error_dialogs 1   # the emulator's own launch
 start --es screen main
 sleep 25
 shot 01_main
-for i in 2 3 4 5 6; do adb shell input swipe 540 1900 540 700 500; sleep 2; shot 0${i}_scroll; done
+adb shell settings put system font_scale 1.3
+start --es screen main; sleep 9
+for i in 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do adb shell input swipe 540 1800 540 500 700; sleep 2; shot "$(printf '05_%02d_scroll' $i)"; done
+sleep 6; shot 05_16_radar
+for t in 1 2 3 4; do start --es screen main --ei tab $t; sleep 8; shot 06_tab${t}_a; adb shell input swipe 540 1800 540 500 700; sleep 2; shot 06_tab${t}_b; done
+start --es screen main --ei day 1; sleep 8
+for i in 1 2 3 4 5; do shot 07_day_$i; adb shell input swipe 540 1800 540 500 700; sleep 2; done
 
 adb shell settings put system font_scale 1.3      # many users read with large text
 for s in THUNDER SNOW CLEAR_DAY PARTLY_DAY PARTLY_NIGHT CLEAR_NIGHT CLEAR_DUSK CLOUDY_DAY CLOUDY_NIGHT FOG RAIN_DAY RAIN_NIGHT TYPHOON; do
