@@ -67,7 +67,9 @@ object WidgetRenderer {
         class P(val r: RectF, val radius: Float, val color: Int) : Op()
     }
 
-    private val mp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    // sizes are in dp and scaled up when drawn, so letter spacing must not be rounded to whole dp (tiny text would bunch up)
+    private const val TEXT_FLAGS = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG
+    private val mp = TextPaint(TEXT_FLAGS).apply { hinting = Paint.HINTING_OFF }
 
     private fun width(text: String, size: Float, tf: Typeface): Float {
         mp.typeface = tf; mp.textSize = size
@@ -169,7 +171,7 @@ object WidgetRenderer {
 
     private fun draw(ctx: Context, c: Canvas, b: Builder, scale: Float) {
         c.scale(scale, scale)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val p = Paint(TEXT_FLAGS).apply { hinting = Paint.HINTING_OFF }
         val ip = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         for (op in b.ops) when (op) {
             is Op.T -> {
@@ -189,7 +191,7 @@ object WidgetRenderer {
 
     /** 縣市＋鄉鎮放得下就全寫；要縮很小才放得下時，只寫鄉鎮，字比較大 */
     private fun cityText(full: String, maxW: Float, start: Float, tf: Typeface): String =
-        if (width(full, max(start * 0.75f, 6f), tf) <= maxW) full else full.substringAfterLast(' ')
+        if (width(full, max(start * 0.75f, 7.5f), tf) <= maxW) full else full.substringAfterLast(' ')
 
     private fun popText(pop: Int) = if (pop > 0) "☂${pop}%" else ""
     private fun rangeText(d: WData) = "↑${d.hi} ↓${d.lo}"
