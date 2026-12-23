@@ -20,6 +20,7 @@ import tw.rcj811.yunweather.data.AppSettings
 class WidgetHostTestActivity : Activity() {
     private lateinit var host: AppWidgetHost
     private val ids = mutableListOf<Int>()
+    private val placed = mutableListOf<Pair<String, android.view.View>>()
     private var oldScale = 1f
 
     private val classes = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java)
@@ -28,7 +29,7 @@ class WidgetHostTestActivity : Activity() {
     // (kind, widthDp, heightDp): phones, resized, narrow and tablet sizes
     private val specs = listOf(
         Triple(0, 150, 150), Triple(0, 110, 110), Triple(0, 330, 150), Triple(0, 180, 230),
-        Triple(1, 330, 160), Triple(1, 380, 200), Triple(1, 260, 150), Triple(1, 200, 110), Triple(1, 620, 260), Triple(1, 360, 120),
+        Triple(1, 330, 160), Triple(1, 380, 200), Triple(1, 260, 150), Triple(1, 200, 110), Triple(1, 620, 260), Triple(1, 360, 120), Triple(1, 328, 171), Triple(1, 180, 200), Triple(1, 250, 240),
         Triple(2, 330, 80), Triple(2, 400, 110), Triple(2, 200, 60), Triple(2, 620, 120),
         Triple(3, 330, 330), Triple(3, 300, 460), Triple(3, 200, 200), Triple(3, 620, 480),
     )
@@ -37,6 +38,8 @@ class WidgetHostTestActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WidgetRenderer.checking = true
+        WidgetRenderer.problems.clear()
         WidgetUpdater.stress = intent.getBooleanExtra("stress", false)
         val settings = AppSettings(this)
         oldScale = settings.widgetScale
@@ -62,21 +65,48 @@ class WidgetHostTestActivity : Activity() {
                 text = "${names[kind]}  ${w}×${h}dp" + (if (s < 1f) "（縮小 ${(s * 100).toInt()}% 顯示）" else "") + (if (ok) "" else "  ⚠ 無法放入")
                 setTextColor(Color.WHITE); textSize = 12f; setPadding(0, dp(12f), 0, dp(4f))
             })
+            if (!ok) WidgetRenderer.problems.add("cannot bind ${names[kind]}")
             if (!ok) { host.deleteAppWidgetId(id); continue }
             ids += id
             val view = host.createView(this, id, mgr.getAppWidgetInfo(id))
+            placed += "${names[kind]} ${w}x${h}" to view
             val box = FrameLayout(this)
             box.addView(view, FrameLayout.LayoutParams(dp(w.toFloat()), dp(h.toFloat())))
             view.pivotX = 0f; view.pivotY = 0f; view.scaleX = s; view.scaleY = s
             col.addView(box, LinearLayout.LayoutParams(dp(w * s), dp(h * s)))
         }
         WidgetUpdater.updateAll(this)
+        scroll.postDelayed({ report() }, 9000)
+    }
+
+    /** check the views the "launcher" really shows, then write one line per problem to the log */
+    private fun report() {
+        for ((name, v) in placed) {
+            val overlay = v.findViewById<android.widget.ImageView>(tw.rcj811.yunweather.R.id.overlay)
+            if (overlay?.drawable == null) WidgetRenderer.problems.add("$name: nothing drawn")
+            clocks(v).forEach { c ->
+                val l = c.layout
+                if (l == null || l.lineCount != 1 || l.getEllipsisCount(0) > 0 || l.getLineWidth(0) > c.width + 1 || l.height > c.height + 1)
+                    WidgetRenderer.problems.add("$name: clock '${c.text}' lines=${l?.lineCount} text=${l?.getLineWidth(0)}x${l?.height} box=${c.width}x${c.height}")
+                android.util.Log.i("WIDGETCHECK", "clock $name '${c.text}' size=${c.textSize}")
+            }
+        }
+        WidgetRenderer.problems.distinct().forEach { android.util.Log.e("WIDGETCHECK", "PROBLEM $it") }
+        android.util.Log.i("WIDGETCHECK", "DONE widgets=${placed.size} problems=${WidgetRenderer.problems.distinct().size}")
+    }
+
+    private fun clocks(v: android.view.View): List<android.widget.TextClock> = when {
+        v.visibility != android.view.View.VISIBLE -> emptyList()
+        v is android.widget.TextClock -> listOf(v)
+        v is android.view.ViewGroup -> (0 until v.childCount).flatMap { clocks(v.getChildAt(it)) }
+        else -> emptyList()
     }
 
     override fun onDestroy() {
         host.stopListening()
         ids.forEach { host.deleteAppWidgetId(it) }
         WidgetUpdater.stress = false
+        WidgetRenderer.checking = false
         AppSettings(this).widgetScale = oldScale
         WidgetUpdater.updateAll(this)
         super.onDestroy()

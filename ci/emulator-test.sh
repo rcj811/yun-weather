@@ -40,12 +40,18 @@ widgetpass() {  # $1 = name, rest = extras
   local name=$1; shift
   start --es screen widgethost "$@"
   sleep 14
-  for k in 1 2 3 4 5 6 7 8 9; do shot "40_${name}_$k"; adb shell input swipe 540 2000 540 500 600; sleep 3; done
+  for k in 1 2 3 4 5 6 7 8 9 10; do shot "40_${name}_$k"; adb shell input swipe 540 2000 540 500 600; sleep 3; done
   adb shell input keyevent KEYCODE_BACK; sleep 2
 }
+adb logcat -G 16M
+adb shell settings put system time_12_24 24        # 13:14 style, the widest clock
+adb shell cmd locale set-app-locales $PKG --user 0 --locales zh-TW
 widgetpass normal
 widgetpass stress --ez stress true
 widgetpass xl --ez stress true --ef wscale 1.45
+adb shell cmd locale set-app-locales $PKG --user 0 --locales en-US
+widgetpass english --ez stress true
+adb shell cmd locale set-app-locales $PKG --user 0 --locales zh-TW
 start --es screen settings; sleep 9; shot 30_settings
 start --es screen cities; sleep 9; shot 31_cities
 
@@ -56,5 +62,9 @@ sleep 5
 adb logcat -d > shots/logcat_full.txt
 grep -E "FATAL EXCEPTION|AndroidRuntime" -A 30 shots/logcat_full.txt > shots/crash.txt || true
 if grep -q "FATAL EXCEPTION" shots/crash.txt; then echo "App crashed"; cat shots/crash.txt; exit 1; fi
+grep WIDGETCHECK shots/logcat_full.txt > shots/widgetcheck.txt || true
+cat shots/widgetcheck.txt
+if grep -q "PROBLEM" shots/widgetcheck.txt || [ "$(grep -c 'DONE widgets=21 problems=0' shots/widgetcheck.txt)" -lt 4 ]; then
+  echo "::error::小工具檢查沒過（字重疊、斷行、超出或被截斷）"; exit 1; fi
 if adb shell pidof $PKG; then echo "App alive"; else echo "App not running"; fi
 exit 0

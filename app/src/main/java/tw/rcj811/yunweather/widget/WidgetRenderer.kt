@@ -29,10 +29,10 @@ data class WData(
 data class WHour(val label: String, val icon: Int, val temp: String)
 data class WDay(val name: String, val icon: Int, val lo: String, val hi: String, val pop: Int)
 
-/** 時鐘位置與大小（交給系統 TextClock 顯示，才會每分鐘自己跳） */
-class ClockSpec(val visible: Boolean, val padLeftPx: Int, val padTopPx: Int, val clockPx: Float, val datePx: Float)
+/** 時鐘由系統 TextClock 顯示（才會每分鐘自己跳），這裡只決定用哪一種排法 */
+enum class ClockMode { NONE, WIDE, TALL }
 
-class Rendered(val bitmap: Bitmap, val clock: ClockSpec)
+class Rendered(val bitmap: Bitmap, val clock: ClockMode)
 
 /**
  * 小工具的文字與圖示由 App 自己畫成一張透明圖，再疊在動畫背景上。
@@ -50,16 +50,15 @@ object WidgetRenderer {
 
     private val tfReg: Typeface = Typeface.DEFAULT
     private val tfLight: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    private val tfThin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
     private val tfMed: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val SOFT = 0xE6FFFFFF.toInt()
-    private const val BLUE = 0xFFA9D4FF.toInt()
+    private const val BLUE = 0xFFD2E8FF.toInt()
 
-    // longest strings the system clock can show, used to size the TextClock
-    const val CLOCK_SAMPLE = "00:00"
-    const val DATE_SAMPLE = "12月31日 星期三"
+    /** 測試時打開：每次畫完都檢查有沒有字重疊、超出邊界、被截斷 */
+    @Volatile var checking = false
+    val problems = java.util.Collections.synchronizedList(mutableListOf<String>())
 
     // ---------------------------------------------------------------- drawing ops
     private sealed class Op {
@@ -82,9 +81,9 @@ object WidgetRenderer {
     /** largest size ≤ start whose text fits maxW (never below min) */
     fun fit(text: String, maxW: Float, start: Float, min: Float, tf: Typeface): Float {
         if (text.isEmpty() || maxW <= 0f) return start
-        val w = width(text, start, tf)
-        if (w <= maxW) return start
-        return max(min, start * maxW / w * 0.99f)
+        var size = start
+        while (size > min && width(text, size, tf) > maxW) size = max(min, size * 0.97f)
+        return size
     }
 
     private fun ellipsize(text: String, maxW: Float, size: Float, tf: Typeface): String {
@@ -96,8 +95,10 @@ object WidgetRenderer {
     private class Builder {
         val ops = mutableListOf<Op>()
         var overflow = false
+        val cut = mutableListOf<String>()
         fun text(t: String, x: Float, base: Float, size: Float, tf: Typeface, align: Paint.Align = Paint.Align.LEFT, color: Int = WHITE, maxW: Float = Float.MAX_VALUE) {
-            val s = ellipsize(t, maxW, size, tf)
+            val s = ellipsize(t, maxW + 0.1f, size, tf)
+            if (s != t) cut.add(t)
             ops.add(Op.T(s, x, base, size, tf, align, color))
         }
         fun icon(res: Int, l: Float, t: Float, size: Float) = ops.add(Op.I(res, RectF(l, t, l + size, t + size)))
@@ -113,14 +114,14 @@ object WidgetRenderer {
         if (w * h * pxPerDp * pxPerDp > MAX_BITMAP_PX) pxPerDp = sqrt(MAX_BITMAP_PX / (w * h))
         val bmp = Bitmap.createBitmap(max(1, (w * pxPerDp).toInt()), max(1, (h * pxPerDp).toInt()), Bitmap.Config.ARGB_8888)
 
-        var clock = ClockSpec(false, 0, 0, 0f, 0f)
+        var clock = ClockMode.NONE
         val b: Builder = if (data == null) emptyLayout(w, h) else {
             // shrink everything together until it fits
-            fun layout(f: Float): Pair<Builder, ClockSpec?> = when (kind) {
-                KIND_SMALL -> small(w, h, data, f) to null
-                KIND_CLOCK -> clockLayout(w, h, data, f, density)
-                KIND_HOURLY -> hourly(w, h, data, f) to null
-                else -> large(w, h, data, f) to null
+            fun layout(f: Float): Pair<Builder, ClockMode> = when (kind) {
+                KIND_SMALL -> small(w, h, data, f) to ClockMode.NONE
+                KIND_CLOCK -> clockLayout(w, h, data, f)
+                KIND_HOURLY -> hourly(w, h, data, f) to ClockMode.NONE
+                else -> large(w, h, data, f) to ClockMode.NONE
             }
             var f = 1f
             var res = layout(f)
@@ -128,11 +129,39 @@ object WidgetRenderer {
                 f *= 0.92f
                 res = layout(f)
             }
-            res.second?.let { clock = it }
+            clock = res.second
             res.first
         }
+        if (checking) check(b, kind, w, h, clock)
         draw(ctx, Canvas(bmp), b, pxPerDp)
         return Rendered(bmp, clock)
+    }
+
+    private fun check(b: Builder, kind: Int, w: Float, h: Float, clock: ClockMode) {
+        val tag = "kind=$kind ${w.toInt()}x${h.toInt()}"
+        b.cut.forEach { problems.add("$tag cut: $it") }
+        val boxes = b.ops.mapNotNull { op ->
+            when (op) {
+                is Op.T -> {
+                    val tw = width(op.text, op.size, op.tf)
+                    val l = when (op.align) { Paint.Align.LEFT -> op.x; Paint.Align.RIGHT -> op.x - tw; else -> op.x - tw / 2 }
+                    val digits = op.text.all { it.isDigit() || it == '-' || it == '°' }
+                    op.text to RectF(l, op.base - op.size * (if (digits) 0.72f else 0.84f), l + tw, op.base + op.size * (if (digits) 0f else 0.08f))
+                }
+                is Op.I -> "icon" to RectF(op.r.left + op.r.width() * 0.08f, op.r.top + op.r.height() * 0.08f, op.r.right - op.r.width() * 0.08f, op.r.bottom - op.r.height() * 0.08f)
+                else -> null
+            }
+        } + when (clock) {   // the part of the widget reserved for the system clock
+            ClockMode.WIDE -> listOf("clock" to RectF(w * 0.05f, h * 0.14f, w * 0.49f, h * 0.84f))
+            ClockMode.TALL -> listOf("clock" to RectF(w * 0.07f, h * 0.06f, w * 0.93f, h * 0.68f))
+            else -> emptyList()
+        }
+        for ((n, r) in boxes) if (r.left < 0f || r.top < 0f || r.right > w || r.bottom > h) problems.add("$tag outside: $n $r")
+        for (i in boxes.indices) for (k in i + 1 until boxes.size) {
+            val a = boxes[i].second; val c = boxes[k].second
+            if (min(a.right, c.right) - max(a.left, c.left) > 0.7f && min(a.bottom, c.bottom) - max(a.top, c.top) > 0.7f)
+                problems.add("$tag overlap: ${boxes[i].first} / ${boxes[k].first}")
+        }
     }
 
     private fun draw(ctx: Context, c: Canvas, b: Builder, scale: Float) {
@@ -175,7 +204,7 @@ object WidgetRenderer {
             // square: city + icon on top, temperature, condition, range at the bottom
             val iconS = min(h * 0.26f, w * 0.30f) * f
             b.icon(d.icon, w - pad - iconS, pad, iconS)
-            val cityS = fit(d.city, innerW - iconS - pad * 0.4f, min(h * 0.105f, iconS * 0.6f) * max(f, 0.8f), 8f, tfMed)
+            val cityS = fit(d.city, innerW - iconS - pad * 0.4f, min(h * 0.105f, iconS * 0.6f) * max(f, 0.8f), 6f, tfMed)
             b.text(d.city, pad, pad + ascent(cityS, tfMed), cityS, tfMed, maxW = innerW - iconS - pad * 0.4f)
 
             val line3 = rangeText(d) + (if (d.pop > 0) "  " + popText(d.pop) else "")
@@ -223,62 +252,48 @@ object WidgetRenderer {
     }
 
     // ---------------------------------------------------------------- 時鐘
-    private fun clockLayout(w: Float, h: Float, d: WData, f: Float, density: Float): Pair<Builder, ClockSpec> {
+    // the clock itself sits in the proportional boxes of widget_base.xml; keep these fractions in step with it
+    private fun clockLayout(w: Float, h: Float, d: WData, f: Float): Pair<Builder, ClockMode> {
         val b = Builder()
-        val pad = min(w, h) * 0.09f
-        val line = rangeText(d) + (if (d.pop > 0) "  " + popText(d.pop) else "")
+        val range = rangeText(d) + (if (d.pop > 0) " " + popText(d.pop) else "")
         if (w / h >= 1.7f) {
-            // wide: big clock on the left, weather on the right (each side gets its own width)
-            val leftW = w * 0.50f - pad
-            val rightX = w * 0.52f
-            val rightW = w - pad - rightX
-            var cs = fit(CLOCK_SAMPLE, leftW, h * 0.42f * f, 12f, tfThin)
-            cs = min(cs, (h - 2 * pad) * 0.62f / (lineH(1f, tfThin)))
-            var ds = fit(DATE_SAMPLE, leftW, h * 0.11f * f, 7f, tfReg)
-            val total = lineH(cs, tfThin) + h * 0.03f + lineH(ds, tfReg)
-            if (total > h - 2 * pad) { val k = (h - 2 * pad) / total; cs *= k; ds *= k }
-            val top = (h - (lineH(cs, tfThin) + h * 0.03f + lineH(ds, tfReg))) / 2
-            val spec = ClockSpec(true, (pad * density).toInt(), (top * density).toInt(), cs * density, ds * density)
-
-            // right column, right-aligned: icon+temp / condition / range+pop / city
+            val pad = min(w, h) * 0.09f
+            val rightW = w - pad - w * 0.515f
             val rowH = h - 2 * pad
-            val s2 = fit(d.cond, rightW, rowH * 0.13f * f, 7f, tfReg)
-            val s3 = fit(line, rightW, rowH * 0.12f * f, 7f, tfReg)
-            val s4 = fit(d.city, rightW, rowH * 0.12f * f, 7f, tfMed)
-            val restH = lineH(s2, tfReg) + lineH(s3, tfReg) + lineH(s4, tfMed) + rowH * 0.06f
-            val topRowH = rowH - restH
-            val iconS = min(topRowH * 0.95f, rightW * 0.38f)
-            var ts = fit(d.temp, rightW - iconS - pad * 0.3f, topRowH / 0.95f, 9f, tfLight)
-            ts = min(ts, topRowH / 0.95f)
-            var y = pad
-            val tBase = y + topRowH * 0.86f
-            b.text(d.temp, w - pad, tBase, ts, tfLight, Paint.Align.RIGHT)
-            val tw = width(d.temp, ts, tfLight)
-            b.icon(d.icon, w - pad - tw - iconS - pad * 0.2f, y + (topRowH - iconS) / 2, iconS)
-            y += topRowH + rowH * 0.02f
-            b.text(d.cond, w - pad, y + ascent(s2, tfReg), s2, tfReg, Paint.Align.RIGHT, maxW = rightW); y += lineH(s2, tfReg) + rowH * 0.02f
-            b.text(line, w - pad, y + ascent(s3, tfReg), s3, tfReg, Paint.Align.RIGHT, SOFT, rightW); y += lineH(s3, tfReg) + rowH * 0.02f
-            b.text(d.city, w - pad, y + ascent(s4, tfMed), s4, tfMed, Paint.Align.RIGHT, SOFT, rightW); y += lineH(s4, tfMed)
-            if (topRowH < 14f || ts < 12f || y > h - pad + 0.5f) b.overflow = true
-            return b to spec
+            val s2 = fit(d.cond, rightW, rowH * 0.135f * f, 6f, tfReg)
+            val s3 = fit(range, rightW, rowH * 0.125f * f, 6f, tfReg)
+            val s4 = fit(d.city, rightW, rowH * 0.125f * f, 6f, tfMed)
+            val gap = rowH * 0.02f
+            val topRowH = rowH - lineH(s2, tfReg) - lineH(s3, tfReg) - lineH(s4, tfMed) - 3 * gap
+            val iconS = min(topRowH * 0.92f, rightW * 0.36f)
+            val ts = fit(d.temp, rightW - iconS - pad * 0.3f, topRowH / 0.98f, 8f, tfLight)
+            val mid = pad + topRowH / 2
+            b.text(d.temp, w - pad, mid + ts * 0.36f, ts, tfLight, Paint.Align.RIGHT)
+            b.icon(d.icon, w - pad - width(d.temp, ts, tfLight) - iconS - pad * 0.2f, mid - iconS / 2, iconS)
+            var y = pad + topRowH + gap
+            b.text(d.cond, w - pad, y + ascent(s2, tfReg), s2, tfReg, Paint.Align.RIGHT, maxW = rightW); y += lineH(s2, tfReg) + gap
+            b.text(range, w - pad, y + ascent(s3, tfReg), s3, tfReg, Paint.Align.RIGHT, WHITE, rightW); y += lineH(s3, tfReg) + gap
+            b.text(d.city, w - pad, y + ascent(s4, tfMed), s4, tfMed, Paint.Align.RIGHT, WHITE, rightW)
+            if (topRowH < rowH * 0.3f) b.overflow = true
+            return b to ClockMode.WIDE
         }
-        // narrow / tall: clock + date on top, weather on one line at the bottom
-        val innerW = w - 2 * pad
-        val wy = h - pad
-        val ws = fit("${d.temp}  ${d.cond}  $line", innerW - h * 0.2f, h * 0.12f * f, 7f, tfReg)
-        val iconS = min(h * 0.22f, lineH(ws, tfReg) * 1.6f)
-        val weatherTop = wy - max(iconS, lineH(ws, tfReg))
-        b.icon(d.icon, pad, weatherTop + (max(iconS, lineH(ws, tfReg)) - iconS) / 2, iconS)
-        val wtext = "${d.temp}  ${d.cond}  $line"
-        b.text(wtext, pad + iconS + pad * 0.3f, wy - descent(ws, tfReg) - (max(iconS, lineH(ws, tfReg)) - lineH(ws, tfReg)) / 2, ws, tfReg, maxW = innerW - iconS - pad * 0.3f)
-        val topH = weatherTop - pad - h * 0.04f
-        var cs = fit(CLOCK_SAMPLE, innerW, topH * 0.75f / lineH(1f, tfThin) * f, 12f, tfThin)
-        var ds = fit(DATE_SAMPLE, innerW, h * 0.10f * f, 7f, tfReg)
-        val total = lineH(cs, tfThin) + lineH(ds, tfReg) + h * 0.02f
-        if (total > topH) { val k = topH / total; cs *= k; ds *= k }
-        val spec = ClockSpec(true, (pad * density).toInt(), (pad * density).toInt(), cs * density, ds * density)
-        if (cs < 12f || topH < 20f) b.overflow = true
-        return b to spec
+        // squarish: clock and date above, two weather lines below
+        val top = h * 0.70f
+        val area = h * 0.94f - top
+        val x0 = w * 0.07f
+        val iconS = min(area, w * 0.24f)
+        b.icon(d.icon, x0, top + (area - iconS) / 2, iconS)
+        val tx = x0 + iconS + w * 0.03f
+        val tw = w * 0.93f - tx
+        val l1 = "${d.temp} ${d.cond} ${d.city}"
+        val s1 = fit(l1, tw, area * 0.40f * f, 6f, tfMed)
+        val s2 = fit(range, tw, area * 0.38f * f, 6f, tfReg)
+        val total = lineH(s1, tfMed) + lineH(s2, tfReg)
+        if (total > area) b.overflow = true
+        val y = top + (area - total) / 2
+        b.text(l1, tx, y + ascent(s1, tfMed), s1, tfMed, maxW = tw)
+        b.text(range, tx, y + lineH(s1, tfMed) + ascent(s2, tfReg), s2, tfReg, maxW = tw)
+        return b to ClockMode.TALL
     }
 
     // ---------------------------------------------------------------- 逐時
@@ -335,10 +350,11 @@ object WidgetRenderer {
         y = max(y, pad + iconS) + h * 0.025f
 
         // hourly strip
-        val stripH = h * 0.24f * f
+        val withDays = h >= 240f
+        val stripH = if (withDays) h * 0.23f * f else h - pad - y
         val n = (innerW / 46f).toInt().coerceIn(3, 6).coerceAtMost(d.hours.size)
         if (n > 0) {
-            b.panel(RectF(pad, y, w - pad, y + stripH), min(14f, stripH * 0.18f), 0x30000000)
+            b.panel(RectF(pad, y, w - pad, y + stripH), min(14f, stripH * 0.18f), 0x40000000)
             val cw = innerW / n
             var s1 = stripH * 0.17f; var s3 = stripH * 0.19f
             for (hr in d.hours.take(n)) { s1 = min(s1, fit(hr.label, cw * 0.92f, s1, 6f, tfReg)); s3 = min(s3, fit(hr.temp, cw * 0.92f, s3, 6f, tfReg)) }
@@ -356,29 +372,31 @@ object WidgetRenderer {
         }
 
         // daily rows
+        if (!withDays) return b
         val remain = h - pad - y
-        val rowH = max(24f, h * 0.075f)
-        val rows = (remain / rowH).toInt().coerceIn(0, 5).coerceAtMost(d.days.size)
-        if (rows < 2) b.overflow = true
+        val rows = (remain / max(20f, h * 0.064f)).toInt().coerceIn(0, 5).coerceAtMost(d.days.size)
+        if (rows < min(3, d.days.size)) b.overflow = true
         if (rows > 0) {
+            b.panel(RectF(pad, y, w - pad, h - pad), min(14f, h * 0.04f), 0x40000000)
             val rh = remain / rows
-            val nameW = innerW * 0.24f
-            val rs = min(rh * 0.42f, h * 0.05f) * max(f, 0.8f)
-            val di = min(rh * 0.78f, rs * 1.7f)
+            val inset = innerW * 0.035f
+            val nameW = innerW * 0.22f
+            val rs = min(rh * 0.56f, h * 0.05f)
+            val di = min(rh * 0.92f, rs * 1.8f)
             for (i in 0 until rows) {
                 val day = d.days[i]
                 val cyRow = y + rh * i + rh / 2
                 val base = cyRow + (ascent(rs, tfReg) - descent(rs, tfReg)) / 2
                 val ns = fit(day.name, nameW, rs, 6f, tfReg)
-                b.text(day.name, pad, base, ns, tfReg, maxW = nameW)
-                b.icon(day.icon, pad + nameW, cyRow - di / 2, di)
+                b.text(day.name, pad + inset, base, ns, tfReg, maxW = nameW)
+                b.icon(day.icon, pad + inset + nameW, cyRow - di / 2, di)
                 val range = "${day.lo} / ${day.hi}"
                 val rgs = fit(range, innerW * 0.34f, rs, 6f, tfReg)
-                b.text(range, w - pad, base, rgs, tfReg, Paint.Align.RIGHT, maxW = innerW * 0.34f)
+                b.text(range, w - pad - inset, base, rgs, tfReg, Paint.Align.RIGHT, maxW = innerW * 0.34f)
                 if (day.pop > 0) {
-                    val pw = innerW - nameW - di - innerW * 0.36f
+                    val pw = innerW * 0.95f - 2 * inset - nameW - di - innerW * 0.34f
                     val ps = fit("☂${day.pop}%", pw, rs * 0.9f, 6f, tfReg)
-                    b.text("☂${day.pop}%", pad + nameW + di + innerW * 0.04f, base, ps, tfReg, color = BLUE, maxW = pw)
+                    b.text("☂${day.pop}%", pad + inset + nameW + di + innerW * 0.03f, base, ps, tfReg, color = BLUE, maxW = pw)
                 }
             }
         }

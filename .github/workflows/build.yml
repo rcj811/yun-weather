@@ -79,8 +79,10 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com -c commit.gpgsign=false commit -qm "screenshots v${{ needs.build.outputs.ver }}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-screenshots
 
+  # 截圖人工看過沒問題，才用含 [release] 的 commit 發佈給使用者
   release:
     needs: [build, test]
+    if: contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

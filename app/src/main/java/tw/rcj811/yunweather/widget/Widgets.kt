@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import tw.rcj811.yunweather.MainActivity
@@ -123,16 +122,8 @@ object WidgetUpdater {
         val r = WidgetRenderer.render(ctx, kind, wDp, hDp, dataFor(w, name))
         rv.setImageViewBitmap(R.id.overlay, r.bitmap)
 
-        val c = r.clock
-        if (c.visible) {
-            rv.setViewVisibility(R.id.clockBox, View.VISIBLE)
-            // the picture was laid out at 1/user scale: give the clock the same visual scale
-            rv.setViewPadding(R.id.clockBox, (c.padLeftPx * user).toInt(), (c.padTopPx * user).toInt(), 0, 0)
-            rv.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_PX, c.clockPx * user)
-            rv.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_PX, c.datePx * user)
-        } else {
-            rv.setViewVisibility(R.id.clockBox, View.GONE)
-        }
+        rv.setViewVisibility(R.id.clockWide, if (r.clock == ClockMode.WIDE) View.VISIBLE else View.GONE)
+        rv.setViewVisibility(R.id.clockTall, if (r.clock == ClockMode.TALL) View.VISIBLE else View.GONE)
         return rv
     }
 
