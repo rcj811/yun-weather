@@ -22,7 +22,20 @@ start --es screen main; sleep 9
 for i in 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do adb shell input swipe 540 1800 540 500 700; sleep 2; shot "$(printf '05_%02d_scroll' $i)"; done
 sleep 6; shot 05_16_radar
 # end of the page: tap 播放近 3 小時, look at the map, then open it full screen
-adb shell input tap 262 512; adb shell input swipe 540 700 540 1500 600; sleep 9; shot 05_17_radar_play
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/ui.xml >/dev/null 2>&1
+XY=$(python3 -c "
+import re
+m=re.search(r'text=\"播放近 3 小時\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',open('shots/ui.xml',encoding='utf8').read())
+print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else print('262 512')")
+echo "radar play button at $XY"
+adb shell input swipe 540 800 540 1400 900; sleep 2
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/ui.xml >/dev/null 2>&1
+XY=$(python3 -c "
+import re
+m=re.search(r'text=\"播放近 3 小時\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',open('shots/ui.xml',encoding='utf8').read())
+print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else print('262 1100')")
+adb shell input tap $XY
+for k in 1 2 3 4 5 6 7 8; do sleep 1; shot 05_17_radar_play$k; done
 adb shell input tap 540 700; sleep 3; shot 05_18_radar_full
 adb shell input keyevent KEYCODE_BACK; sleep 1
 for t in 1 2 3 4; do start --es screen main --ei tab $t; sleep 8; shot 06_tab${t}_a; adb shell input swipe 540 1800 540 500 700; sleep 2; shot 06_tab${t}_b; done
