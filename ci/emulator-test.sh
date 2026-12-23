@@ -24,6 +24,13 @@ sleep 6; shot 05_16_radar
 for t in 1 2 3 4; do start --es screen main --ei tab $t; sleep 8; shot 06_tab${t}_a; adb shell input swipe 540 1800 540 500 700; sleep 2; shot 06_tab${t}_b; done
 start --es screen main --ei day 1; sleep 8
 for i in 1 2 3 4 5; do shot 07_day_$i; adb shell input swipe 540 1800 540 500 700; sleep 2; done
+# switch by touch as a person would: tabs, next day, back
+start --es screen main; sleep 9
+SZ=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SZ%x*}; H=${SZ#*x}
+adb shell input tap $((W*5/10)) $((H-160)); sleep 3; shot 08_touch_daily
+adb shell input tap $((W/2)) 1300; sleep 3; shot 08_touch_day
+adb shell input keyevent KEYCODE_BACK; sleep 2; shot 08_touch_back
+adb shell input keyevent KEYCODE_BACK; sleep 2; shot 08_touch_home
 
 adb shell settings put system font_scale 1.3      # many users read with large text
 for s in THUNDER SNOW CLEAR_DAY PARTLY_DAY PARTLY_NIGHT CLEAR_NIGHT CLEAR_DUSK CLOUDY_DAY CLOUDY_NIGHT FOG RAIN_DAY RAIN_NIGHT TYPHOON; do

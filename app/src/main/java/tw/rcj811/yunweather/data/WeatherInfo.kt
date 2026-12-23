@@ -252,10 +252,13 @@ object WeatherInfo {
         val d = w.today ?: return text(w.current.code)
         val sb = StringBuilder()
         val nowTxt = text(w.current.code)
-        val dayTxt = text(d.code)
-        if (nowTxt == dayTxt) sb.append("今天${dayTxt}")
-        else sb.append("目前${nowTxt}，今天稍後${if (kind(d.code).ordinal > kind(w.current.code).ordinal) "轉" else "為"}${dayTxt}")
-        sb.append("，氣溫 ${d.tMin.roundToInt()}～${d.tMax.roundToInt()}°C")
+        // only what is still ahead counts: the next 9 hours, not the whole calendar day
+        val ahead = Insights.fromNow(w, 10).drop(1)
+        val next = if (ahead.size >= 4) Insights.mainCode(ahead) else d.code
+        val drizzleButDry = next in 51..57 && ahead.isNotEmpty() && ahead.maxOf { it.pop } < 20
+        if (kind(next) == kind(w.current.code) || drizzleButDry) sb.append("目前${nowTxt}，接下來變化不大")
+        else sb.append("目前${nowTxt}，接下來轉${text(next)}")
+        sb.append("。今天氣溫 ${d.tMin.roundToInt()}～${d.tMax.roundToInt()}°C")
         if (d.pop >= 10) sb.append("，降雨機率 ${d.pop}%")
         sb.append("。")
         val rainHour = w.hourly.drop(1).take(12).firstOrNull { it.pop >= 60 }

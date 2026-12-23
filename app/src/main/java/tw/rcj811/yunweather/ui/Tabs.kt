@@ -70,7 +70,7 @@ fun bottomSpace() = NavHeight + WindowInsets.navigationBars.asPaddingValues().ca
 @Composable
 fun BottomTabs(tab: Int, bg: Color, modifier: Modifier, onTab: (Int) -> Unit) {
     val items = listOf("今天" to R.drawable.ic_n_today, "每小時" to R.drawable.ic_n_hour, "每日" to R.drawable.ic_n_day, "風" to R.drawable.ic_n_wind, "圖表" to R.drawable.ic_n_chart)
-    Column(modifier.fillMaxWidth().background(bg.copy(alpha = 0.96f))) {
+    Column(modifier.fillMaxWidth().background(bg)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
         Row(Modifier.fillMaxWidth().navigationBarsPadding().height(NavHeight)) {
             items.forEachIndexed { i, (n, ic) ->

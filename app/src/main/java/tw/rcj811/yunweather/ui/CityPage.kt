@@ -93,10 +93,14 @@ fun CityPage(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onDay: (Int) -> Unit,
+    onScrolled: (Boolean) -> Unit,
 ) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scrolled by remember { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 300 } }
+    androidx.compose.runtime.LaunchedEffect(scrolled) { onScrolled(scrolled) }
     val bg = Color(scene.bg)
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomSpace())) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, horizontalAlignment = Alignment.CenterHorizontally, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomSpace())) {
             item { Hero(city, weather, scene, code, animate, bg) }
             if (weather == null) {
                 item {
@@ -122,7 +126,7 @@ fun CityPage(
                     }
                     item { ClothesCard(now24.take(14).minOf { it.feels }, now24.take(14).maxOf { it.feels }) }
                     item { ComfortCard(weather) }
-                    item { UvCard(weather, now24.take(13)) }
+                    item { UvCard(weather, now24) }
                     item { WindCard(weather) }
                     item { WindChartCard(weather, now24.take(13), "風・未來 12 小時") }
                     item { DrivingCard(weather, now24.take(8)) }

@@ -12,7 +12,10 @@ import java.util.Locale
 /** 天氣資料來源：Open-Meteo（免金鑰，涵蓋全台灣） */
 object WeatherApi {
 
-    private fun get(url: String): String {
+    /** 行動網路偶爾會斷一下：失敗時再試一次 */
+    private fun get(url: String): String = try { getOnce(url) } catch (e: java.io.IOException) { Thread.sleep(800); getOnce(url) }
+
+    private fun getOnce(url: String): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 12000
         conn.readTimeout = 15000
@@ -97,7 +100,10 @@ object WeatherApi {
         val duv = d.getJSONArray("uv_index_max")
         val dw = d.getJSONArray("wind_speed_10m_max")
         val daily = (0 until minOf(10, dt.length())).map {
-            Daily(dt.getLong(it), dc.n(it), dmax.d(it), dmin.d(it), dpop.n(it), sr.l(it), ss.l(it), duv.d(it), dw.d(it))
+            // the daily code is the worst hour of the day; a few drops at 8 % should not turn the whole day into "drizzle"
+            val hs = all.filter { h -> h.time >= dt.getLong(it) && h.time < dt.getLong(it) + 86400 }
+            val code = if (dc.n(it) in 51..57 && dpop.n(it) < 20 && hs.size > 12) Insights.mainCode(hs.map { h -> if (h.code >= 51) h.copy(code = 3) else h }) else dc.n(it)
+            Daily(dt.getLong(it), code, dmax.d(it), dmin.d(it), dpop.n(it), sr.l(it), ss.l(it), duv.d(it), dw.d(it))
         }
         val air = try { fetchAir(lat, lon) } catch (e: Exception) { null }
         val marine = try { fetchMarine(lat, lon) } catch (e: Exception) { null }

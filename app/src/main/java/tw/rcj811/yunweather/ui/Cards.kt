@@ -108,6 +108,14 @@ internal fun LinkText(text: String, onClick: () -> Unit) {
     }
 }
 
+/** 幾段短文字：放不下時整段換行，不會把詞拆開 */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun Pieces(items: List<String>, color: Color, size: Int) =
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items.forEach { Text(it, color = color, fontSize = size.sp, maxLines = 1, softWrap = false) }
+    }
+
 /** 直條圖：每小時一根，數字寫在下面，可左右滑動 */
 @Composable
 internal fun HourBars(hs: List<Hourly>, offset: Int, color: Color, max: Double, value: (Hourly) -> Double, label: (Hourly) -> String) {
@@ -136,12 +144,12 @@ internal fun LineChart(
 ) {
     if (values.size < 2) return
     val measurer = rememberTextMeasurer()
-    Canvas(Modifier.fillMaxWidth().height((height + 24).dp)) {
+    Canvas(Modifier.fillMaxWidth().height((height + 34).dp)) {
         val every = values + (second ?: emptyList())
         var lo = if (floorZero) 0.0 else every.min()
         var hi = every.max()
         if (hi - lo < minRange) { val m = (hi + lo) / 2; if (floorZero) hi = minRange else { lo = m - minRange / 2; hi = m + minRange / 2 } }
-        val side = 16.dp.toPx(); val top = 26.dp.toPx(); val bottom = size.height - 30.dp.toPx()
+        val side = 16.dp.toPx(); val top = 26.dp.toPx(); val bottom = size.height - 42.dp.toPx()
         val step = (size.width - 2 * side) / (values.size - 1)
         fun pt(i: Int, v: Double) = Offset(side + step * i, (bottom - (v - lo) / (hi - lo) * (bottom - top)).toFloat())
         for (k in 0..2) { val y = top + (bottom - top) * k / 2; drawLine(Color.White.copy(alpha = 0.08f), Offset(side, y), Offset(size.width - side, y), 1.dp.toPx()) }
@@ -166,7 +174,7 @@ internal fun LineChart(
         val iMax = values.indices.maxByOrNull { values[it] }!!; val iMin = values.indices.minByOrNull { values[it] }!!
         if (second == null) { mark(values, iMax, color, true); if (iMin != iMax && !floorZero) mark(values, iMin, color, false) }
         else { mark(second, second.indices.maxByOrNull { second[it] }!!, secondColor, true); mark(values, iMin, color, false) }
-        var lastRight = -1f
+        var lastRight = -100f
         xLabels.forEachIndexed { i, t ->
             if (t.isEmpty()) return@forEachIndexed
             val l = measurer.measure(t, TextStyle(color = TextFaint, fontSize = 11.sp))
@@ -188,7 +196,7 @@ internal fun TomorrowCard(w: Weather, onDay: (Int) -> Unit) {
             Image(painterResource(WeatherInfo.icon(d.code, true)), null, Modifier.size(44.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("明天的天氣", color = Amber, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text("${WeatherInfo.text(d.code)}　${WeatherInfo.deg(d.tMin)} / ${WeatherInfo.deg(d.tMax)}　降雨 ${d.pop}%", color = TextMain, fontSize = 15.sp)
+                Pieces(listOf(WeatherInfo.text(d.code), "${WeatherInfo.deg(d.tMin)} / ${WeatherInfo.deg(d.tMax)}", "降雨 ${d.pop}%"), TextMain, 15)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "看明天", tint = TextSoft)
         }
@@ -257,7 +265,7 @@ internal fun ComfortCard(w: Weather) = GlassCard(Modifier.fillMaxWidth(), title 
 }
 
 @Composable
-internal fun UvCard(w: Weather, hs: List<Hourly>, title: String = "紫外線・未來 12 小時") {
+internal fun UvCard(w: Weather, hs: List<Hourly>, title: String = "紫外線・未來 24 小時") {
     if (hs.size < 2) return
     val top = hs.maxByOrNull { it.uv }!!
     GlassCard(Modifier.fillMaxWidth(), title = title) {
@@ -266,7 +274,7 @@ internal fun UvCard(w: Weather, hs: List<Hourly>, title: String = "紫外線・�
             Text("  " + WeatherInfo.uvLevel(top.uv) + if (top.uv >= 1) "，最強在 ${WeatherInfo.hourLabel(top.time, w.utcOffset)}" else "", color = TextSoft, fontSize = 15.sp, modifier = Modifier.padding(bottom = 5.dp))
         }
         Text(Insights.uvAdvice(top.uv), color = TextSoft, fontSize = 14.sp)
-        LineChart(hs.map { it.uv }, hourTicks(hs, w.utcOffset), Color(0xFFB79CFF), 90, minRange = 3.0, floorZero = true) { "${it.roundToInt()}" }
+        LineChart(hs.map { it.uv }, hourTicks(hs, w.utcOffset, if (hs.size > 14) 4 else 3), Color(0xFFB79CFF), 90, minRange = 3.0, floorZero = true) { "${it.roundToInt()}" }
     }
 }
 
@@ -325,7 +333,8 @@ internal fun DrivingCard(w: Weather, hs: List<Hourly>) {
             }
         }
         val vis = hs.minOf { it.vis } / 1000
-        Text("能見度最低 ${if (vis >= 10) "10 公里以上" else String.format("%.1f 公里", vis)}　降雨機率最高 ${hs.maxOf { it.pop }}%", color = TextSoft, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+        Spacer(Modifier.height(10.dp))
+        Pieces(listOf("能見度最低 ${if (vis >= 10) "10 公里以上" else String.format("%.1f 公里", vis)}", "降雨機率最高 ${hs.maxOf { it.pop }}%"), TextSoft, 13)
     }
 }
 
@@ -354,7 +363,7 @@ internal fun MarineCard(m: Marine, offset: Int) = GlassCard(Modifier.fillMaxWidt
         Text(String.format("%.1f", m.wave), color = TextMain, fontSize = 32.sp, fontWeight = FontWeight.Light)
         Text(" 公尺　${Insights.waveText(m.wave)}", color = TextSoft, fontSize = 15.sp, modifier = Modifier.padding(bottom = 5.dp))
     }
-    Text("24 小時內最高 ${String.format("%.1f", m.waveMax)} 公尺　週期 ${m.period.roundToInt()} 秒" + if (m.sst > 0) "　海溫 ${WeatherInfo.deg(m.sst)}" else "", color = TextSoft, fontSize = 14.sp)
+    Pieces(listOfNotNull("24 小時內最高 ${String.format("%.1f", m.waveMax)} 公尺", "週期 ${m.period.roundToInt()} 秒", if (m.sst > 0) "海溫 ${WeatherInfo.deg(m.sst)}" else null), TextSoft, 14)
     val now = System.currentTimeMillis() / 1000
     val t = m.tide.filter { it.first in (now - 3600)..(now + 25 * 3600) }
     if (t.size > 4) {
@@ -364,7 +373,7 @@ internal fun MarineCard(m: Marine, offset: Int) = GlassCard(Modifier.fillMaxWidt
         }
         Text("潮汐", color = TextFaint, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
         LineChart(t.map { it.second }, t.mapIndexed { i, p -> if (i % 4 == 0) "${Insights.hour(p.first, offset)}時" else "" }, Color(0xFF6FC3E8), 90) { String.format("%.1f", it) }
-        Text(turns.joinToString("　") { "${it.first} 約 ${WeatherInfo.hourLabel(it.second, offset)}" }, color = TextMain, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Pieces(turns.map { "${it.first} 約 ${WeatherInfo.hourLabel(it.second, offset)}" }, TextMain, 14)
     }
     Text("電腦模式推估，僅供參考；出海或下水請以中央氣象署公告為準。", color = TextFaint, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
 }

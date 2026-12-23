@@ -134,8 +134,8 @@ object Insights {
             rate("登山健行", "天氣合適", listOf(rain, (gust >= 55) to "山區風太大"), listOf(drizzle, (vis < 5000) to "可能有霧", (hot >= 32) to "偏熱，多帶水", (cold < 10) to "山上更冷，加衣服")),
             rate("野餐露營", "天氣合適", listOf(rain, (gust >= 45) to "風太大"), listOf(drizzle, (hot >= 32) to "偏熱，找遮蔭", (cold < 13) to "偏冷，注意保暖")),
             rate("曬衣服", "乾得快", listOf(rain), listOf(drizzle, (hum >= 85) to "濕氣重，不容易乾")),
-            rate("洗車", "近期不太會下雨", listOf(rain), listOf(rainLater to "明天可能下雨，會白洗", drizzle)),
-            rate("海邊戲水", "天氣合適", listOf(rain, (gust >= 45) to "風浪大，危險", (hot < 24) to "太冷了"), listOf(drizzle, (hs.maxOf { it.uv } >= 8) to "紫外線強，注意防曬")),
+            rate("洗車", "近期不太會下雨", listOf(rain), listOf(rainLater to "隔天可能會下雨", drizzle)),
+            rate("海邊戲水", "天氣合適", listOf(rain, (gust >= 45) to "風浪大，危險", (hot < 25) to "太冷了"), listOf(drizzle, (hot < 29) to "水溫偏涼", (hs.maxOf { it.uv } >= 8) to "紫外線強，注意防曬")),
         )
         if (night.isNotEmpty()) {
             val cl = night.map { it.cloud }.average()

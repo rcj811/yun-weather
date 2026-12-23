@@ -164,6 +164,8 @@ private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, star
     val pager = rememberPagerState(pageCount = { cities.size })
     val snack = remember { SnackbarHostState() }
     var tab by rememberSaveable(startTab) { mutableStateOf(startTab) }
+    var scrolled by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.currentPage, tab) { scrolled = false }
     var day by rememberSaveable(startDay) { mutableStateOf(startDay) }
     BackHandler(enabled = day >= 0 || tab != 0) { if (day >= 0) day = -1 else tab = 0 }
     LaunchedEffect(vm.message) {
@@ -183,6 +185,7 @@ private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, star
                 city = city, weather = vm.weather[city.id], scene = scene, code = code,
                 animate = animate && page == pager.currentPage,
                 refreshing = vm.refreshing, onRefresh = { vm.refresh() }, onDay = { day = it },
+                onScrolled = { if (page == pager.currentPage) scrolled = it },
             )
         } else cities.getOrNull(pager.currentPage.coerceAtMost(cities.size - 1))?.let { c ->
             val s = sceneFor(pager.currentPage).first
@@ -194,7 +197,10 @@ private fun MainScreen(vm: MainViewModel, animate: Boolean, forced: Scene?, star
                 else -> ChartsTab(c, w, s)
             }
         }
-        Box(
+        // once the page is scrolled, a solid strip keeps the text from running under the buttons
+        val strip by androidx.compose.animation.core.animateFloatAsState(if (scrolled && tab == 0) 1f else 0f, label = "strip")
+        Box(Modifier.fillMaxWidth().background(bg.copy(alpha = strip)).statusBarsPadding().height(48.dp))
+        if (tab == 0) Box(
             Modifier.fillMaxWidth().height(110.dp)
                 .background(Brush.verticalGradient(listOf(bg.copy(alpha = 0.85f), bg.copy(alpha = 0.5f), Color.Transparent)))
         )
