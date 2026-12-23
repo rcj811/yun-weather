@@ -6,14 +6,15 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import tw.rcj811.yunweather.MainActivity
 import tw.rcj811.yunweather.R
 import tw.rcj811.yunweather.data.AppSettings
 import tw.rcj811.yunweather.data.Repository
+import tw.rcj811.yunweather.data.Weather
 import tw.rcj811.yunweather.data.WeatherInfo
 import tw.rcj811.yunweather.work.RefreshWorker
 
@@ -24,7 +25,7 @@ open class BaseWidget : AppWidgetProvider() {
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) {
-        WidgetUpdater.updateAll(context)
+        WidgetUpdater.updateOne(context, manager, id, WidgetUpdater.kindOf(this))
     }
 
     override fun onEnabled(context: Context) {
@@ -40,67 +41,73 @@ class LargeWidget : BaseWidget()
 
 object WidgetUpdater {
     private val providers = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java)
-    private val layouts = intArrayOf(R.layout.widget_small, R.layout.widget_clock, R.layout.widget_hourly, R.layout.widget_large)
-
-    /** 每種小工具的「標準大小」(dp)，實際大小超過時字跟著放大 */
-    private val baseW = floatArrayOf(150f, 300f, 300f, 300f)
-    private val baseH = floatArrayOf(150f, 150f, 75f, 340f)
-
     const val FRAMES = 12
+
+    /** 測試用：顯示極端資料（長地名、負溫、100% 降雨） */
+    @Volatile var stress = false
+
+    fun kindOf(p: BaseWidget) = when (p) {
+        is ClockWidget -> 1
+        is HourlyWidget -> 2
+        is LargeWidget -> 3
+        else -> 0
+    }
 
     fun updateAll(ctx: Context) {
         val mgr = AppWidgetManager.getInstance(ctx)
-        providers.forEachIndexed { i, cls ->
-            // launchers report the portrait size as (minWidth, maxHeight) and the landscape size as (maxWidth, minHeight);
-            // give the launcher one layout for each orientation so it switches by itself when the tablet rotates
-            for (id in mgr.getAppWidgetIds(ComponentName(ctx, cls))) {
-                val o = mgr.getAppWidgetOptions(id)
-                val lw = pick(o, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-                val lh = pick(o, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-                val pw = pick(o, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
-                val ph = pick(o, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-                val views = RemoteViews(buildFor(ctx, i, lw, lh), buildFor(ctx, i, pw, ph))
-                mgr.updateAppWidget(id, views)
-            }
+        providers.forEachIndexed { kind, cls ->
+            for (id in mgr.getAppWidgetIds(ComponentName(ctx, cls))) updateOne(ctx, mgr, id, kind)
         }
     }
 
-    private fun pick(o: Bundle, first: String, fallback: String): Float {
-        val x = o.getInt(first, 0)
-        return if (x > 0) x.toFloat() else o.getInt(fallback, 0).toFloat()
+    /**
+     * Launchers report the portrait size as (minWidth, maxHeight) and the landscape size as (maxWidth, minHeight).
+     * We draw one picture for each orientation and let the launcher pick, so a rotating tablet never shows a stretched one.
+     */
+    fun updateOne(ctx: Context, mgr: AppWidgetManager, id: Int, kind: Int) {
+        val o = mgr.getAppWidgetOptions(id)
+        val minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).toFloat()
+        val maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0).toFloat()
+        val minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).toFloat()
+        val maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).toFloat()
+        val portW = if (minW > 0) minW else maxW
+        val portH = if (maxH > 0) maxH else minH
+        val landW = if (maxW > 0) maxW else minW
+        val landH = if (minH > 0) minH else maxH
+        val views = if (portW == landW && portH == landH) buildFor(ctx, kind, portW, portH)
+        else RemoteViews(buildFor(ctx, kind, landW, landH), buildFor(ctx, kind, portW, portH))
+        mgr.updateAppWidget(id, views)
     }
 
-    /** 每種小工具在倍率 1 時，內容（不含上下留白）大約需要的高度 dp，用來保證字不會被切掉 */
-    private val contentH = floatArrayOf(112f, 92f, 64f, 0f)
-    private val padV = floatArrayOf(28f, 32f, 8f, 32f)
+    fun dataFor(w: Weather?, cityName: String): WData? {
+        if (stress) return WidgetRenderer.stressData(R.drawable.ic_w_thunder, R.drawable.ic_w_rain)
+        if (w == null) return null
+        val d = w.today
+        return WData(
+            city = cityName,
+            temp = WeatherInfo.deg(w.current.temp),
+            cond = WeatherInfo.conditionText(w),
+            hi = d?.let { WeatherInfo.deg(it.tMax) } ?: "--",
+            lo = d?.let { WeatherInfo.deg(it.tMin) } ?: "--",
+            pop = d?.pop ?: 0,
+            icon = WeatherInfo.icon(w.current.code, w.current.isDay),
+            hours = w.hourly.take(6).mapIndexed { i, h ->
+                WHour(if (i == 0) "現在" else WeatherInfo.hourLabel(h.time, w.utcOffset), WeatherInfo.icon(h.code, h.isDay), WeatherInfo.deg(h.temp))
+            },
+            days = w.daily.take(5).mapIndexed { i, dd ->
+                WDay(WeatherInfo.dayLabel(i, dd.date, w.utcOffset), WeatherInfo.icon(dd.code, true), WeatherInfo.deg(dd.tMin), WeatherInfo.deg(dd.tMax), dd.pop)
+            },
+        )
+    }
 
-    @Suppress("UNUSED_PARAMETER")
-    private fun id(ctx: Context, name: String) = R.id::class.java.getField(name).getInt(null)
-    @Suppress("UNUSED_PARAMETER")
-    private fun drawable(ctx: Context, name: String) = R.drawable::class.java.getField(name).getInt(null)
-
-    /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張；widthDp/heightDp 為小工具實際大小（0 = 未知） */
+    /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張；widthDp/heightDp 為小工具實際大小（0 = 未知，用預設） */
     fun buildFor(ctx: Context, kind: Int, widthDp: Float = 0f, heightDp: Float = 0f): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, layouts[kind])
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_base)
         val (city, w) = Repository.primary(ctx)
         val user = AppSettings(ctx).widgetScale
-        val sizeK = if (widthDp > 0 && heightDp > 0) minOf(widthDp / baseW[kind], heightDp / baseH[kind]).coerceIn(0.75f, 2.4f) else 1f
-        var k = sizeK * user
-        if (heightDp > 0 && contentH[kind] > 0) k = minOf(k, ((heightDp - padV[kind]) / contentH[kind]).coerceAtLeast(0.6f))
-
-        fun text(name: String, value: String?, sp: Float) {
-            val vid = id(ctx, name)
-            if (value != null) rv.setTextViewText(vid, value)
-            rv.setTextViewTextSize(vid, TypedValue.COMPLEX_UNIT_SP, sp * k)
-        }
-        fun icon(name: String, res: Int?, dp: Float) {
-            val vid = id(ctx, name)
-            if (res != null) rv.setImageViewResource(vid, res)
-            if (Build.VERSION.SDK_INT >= 31) {
-                rv.setViewLayoutWidth(vid, dp * k, TypedValue.COMPLEX_UNIT_DIP)
-                rv.setViewLayoutHeight(vid, dp * k, TypedValue.COMPLEX_UNIT_DIP)
-            }
-        }
+        // the user's font-size choice: lay out as if the widget were smaller/larger; the picture is stretched to the real size
+        val wDp = if (widthDp > 0) widthDp / user else 0f
+        val hDp = if (heightDp > 0) heightDp / user else 0f
 
         val open = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -108,52 +115,27 @@ object WidgetUpdater {
         )
         rv.setOnClickPendingIntent(R.id.root, open)
 
-        val citySp = floatArrayOf(14f, 13f, 12f, 16f)[kind]
-        val tempSp = floatArrayOf(46f, 36f, 32f, 50f)[kind]
-        val condSp = floatArrayOf(13f, 14f, 0f, 14f)[kind]
-        // the 2x2 tile is narrow: show only the district (e.g. 西區) so it is not cut off
-        val shownCity = if (kind == 0 && city.name.contains(' ')) city.name.substringAfterLast(' ') else city.name
-        text("city", shownCity, citySp)
-        if (kind == 1) { text("clock", null, 56f); text("date", null, 15f) }
+        // animated background frames
+        val set = if (w != null) WeatherInfo.widgetSet(WeatherInfo.scene(w), w.current.code) else "partly"
+        for (f in 0 until FRAMES) rv.setImageViewResource(frameIds[f], frameRes(set, f))
 
-        if (w == null) {
-            text("temp", "--°", tempSp)
-            if (kind != 2) text("cond", "點我更新天氣", condSp)
-            return rv
-        }
-        val scene = WeatherInfo.scene(w)
-        val set = WeatherInfo.widgetSet(scene, w.current.code)
-        for (f in 0 until FRAMES) {
-            rv.setImageViewResource(id(ctx, "f$f"), drawable(ctx, "wf_${set}_%02d".format(f)))
-        }
-        text("temp", WeatherInfo.deg(w.current.temp), tempSp)
-        val d = w.today
-        val cond = WeatherInfo.conditionText(w) + (d?.let { " ↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "")
-        if (kind != 2) {
-            val pop = d?.pop ?: 0
-            val popTxt = if (pop > 0) "  ☂${pop}%" else ""
-            val condShown = if (kind == 0) WeatherInfo.conditionText(w) + popTxt + (d?.let { "\n↑${WeatherInfo.deg(it.tMax)} ↓${WeatherInfo.deg(it.tMin)}" } ?: "")
-                else cond + popTxt
-            text("cond", condShown, condSp)
-            icon("icon", WeatherInfo.icon(w.current.code, w.current.isDay), floatArrayOf(40f, 44f, 0f, 60f)[kind])
-        }
+        val name = if (kind == 0 && city.name.contains(' ')) city.name.substringAfterLast(' ') else city.name
+        val r = WidgetRenderer.render(ctx, kind, wDp, hDp, dataFor(w, name))
+        rv.setImageViewBitmap(R.id.overlay, r.bitmap)
 
-        val hourCount = when (kind) { 2 -> 5; 3 -> 6; else -> 0 }
-        for (i in 0 until hourCount) {
-            val h = w.hourly.getOrNull(i) ?: break
-            text("h${i}_time", if (i == 0) "現在" else WeatherInfo.hourLabel(h.time, w.utcOffset), 12f)
-            icon("h${i}_icon", WeatherInfo.icon(h.code, h.isDay), if (kind == 2) 28f else 26f)
-            text("h${i}_temp", WeatherInfo.deg(h.temp), 14f)
-        }
-        if (kind == 3) {
-            for (i in 0 until 5) {
-                val dd = w.daily.getOrNull(i) ?: break
-                text("d${i}_name", WeatherInfo.dayLabel(i, dd.date, w.utcOffset), 13f)
-                icon("d${i}_icon", WeatherInfo.icon(dd.code, true), 22f)
-                text("d${i}_pop", if (dd.pop >= 10) "☂ ${dd.pop}%" else "", 11f)
-                text("d${i}_range", "${WeatherInfo.deg(dd.tMin)} / ${WeatherInfo.deg(dd.tMax)}", 13f)
-            }
+        val c = r.clock
+        if (c.visible) {
+            rv.setViewVisibility(R.id.clockBox, View.VISIBLE)
+            // the picture was laid out at 1/user scale: give the clock the same visual scale
+            rv.setViewPadding(R.id.clockBox, (c.padLeftPx * user).toInt(), (c.padTopPx * user).toInt(), 0, 0)
+            rv.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_PX, c.clockPx * user)
+            rv.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_PX, c.datePx * user)
+        } else {
+            rv.setViewVisibility(R.id.clockBox, View.GONE)
         }
         return rv
     }
+
+    private val frameIds = intArrayOf(R.id.f0, R.id.f1, R.id.f2, R.id.f3, R.id.f4, R.id.f5, R.id.f6, R.id.f7, R.id.f8, R.id.f9, R.id.f10, R.id.f11)
+    private fun frameRes(set: String, i: Int) = R.drawable::class.java.getField("wf_${set}_%02d".format(i)).getInt(null)
 }

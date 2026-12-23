@@ -34,6 +34,18 @@ start --es screen widgets
 sleep 6
 shot 20_widgets_a
 adb shell input swipe 540 1900 540 600 500; sleep 2; shot 20_widgets_b
+# ---- real widget host: every widget at many sizes, normal data / extreme data / extra-large font
+adb shell appwidget grantbind --package $PKG --user 0 || true
+widgetpass() {  # $1 = name, rest = extras
+  local name=$1; shift
+  start --es screen widgethost "$@"
+  sleep 14
+  for k in 1 2 3 4 5 6 7 8 9; do shot "40_${name}_$k"; adb shell input swipe 540 2000 540 500 600; sleep 3; done
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+}
+widgetpass normal
+widgetpass stress --ez stress true
+widgetpass xl --ez stress true --ef wscale 1.45
 start --es screen settings; sleep 9; shot 30_settings
 start --es screen cities; sleep 9; shot 31_cities
 

@@ -25,6 +25,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".widget.WidgetHostTestActivity" android:exported="false" android:label="小工具測試" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

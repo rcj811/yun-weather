@@ -136,6 +136,13 @@ class MainActivity : ComponentActivity() {
 
     /** 測試用參數：screen=settings/widgets/cities、scene=RAIN_DAY 等 */
     private fun readIntent(i: Intent?) {
+        if (i?.getStringExtra("screen") == "widgethost") {
+            // test-only: real widget host with many sizes
+            startActivity(Intent(this, tw.rcj811.yunweather.widget.WidgetHostTestActivity::class.java)
+                .putExtra("stress", i.getBooleanExtra("stress", false))
+                .putExtra("wscale", i.getFloatExtra("wscale", 0f)))
+            return
+        }
         i?.getStringExtra("screen")?.let { startScreen = it }
         forcedScene = i?.getStringExtra("scene")?.let { s -> Scene.entries.firstOrNull { it.name == s } }
     }
