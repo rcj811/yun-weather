@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
+import tw.rcj811.yunweather.R
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -24,13 +25,14 @@ data class WData(
     val icon: Int,
     val hours: List<WHour>,
     val days: List<WDay>,
+    val feels: String = "",
 )
 
 data class WHour(val label: String, val icon: Int, val temp: String)
 data class WDay(val name: String, val icon: Int, val lo: String, val hi: String, val pop: Int)
 
 /** 時鐘由系統 TextClock 顯示（才會每分鐘自己跳），這裡只決定用哪一種排法 */
-enum class ClockMode { NONE, WIDE, TALL }
+enum class ClockMode { NONE, WIDE, TALL, CLEAR }
 
 class Rendered(val bitmap: Bitmap, val clock: ClockMode)
 
@@ -44,8 +46,9 @@ object WidgetRenderer {
     const val KIND_CLOCK = 1
     const val KIND_HOURLY = 2
     const val KIND_LARGE = 3
+    const val KIND_CLEAR = 4
 
-    private val defaultSize = arrayOf(floatArrayOf(160f, 160f), floatArrayOf(330f, 160f), floatArrayOf(330f, 85f), floatArrayOf(330f, 330f))
+    private val defaultSize = arrayOf(floatArrayOf(160f, 160f), floatArrayOf(330f, 160f), floatArrayOf(330f, 85f), floatArrayOf(330f, 330f), floatArrayOf(330f, 190f))
     private const val MAX_BITMAP_PX = 1_100_000f   // keep well under the launcher's RemoteViews memory limit
 
     private val tfReg: Typeface = Typeface.DEFAULT
@@ -110,7 +113,7 @@ object WidgetRenderer {
     // ---------------------------------------------------------------- public
     // one at a time: the measuring paint and icon cache are shared, and updates can arrive from several threads
     @Synchronized
-    fun render(ctx: Context, kind: Int, widthDp: Float, heightDp: Float, data: WData?, userScale: Float = 1f): Rendered {
+    fun render(ctx: Context, kind: Int, widthDp: Float, heightDp: Float, data: WData?, userScale: Float = 1f, info: ClearInfo? = null): Rendered {
         val w = if (widthDp > 40f) widthDp else defaultSize[kind][0]
         val h = if (heightDp > 30f) heightDp else defaultSize[kind][1]
         val density = ctx.resources.displayMetrics.density
@@ -119,7 +122,10 @@ object WidgetRenderer {
         val bmp = Bitmap.createBitmap(max(1, (w * pxPerDp).toInt()), max(1, (h * pxPerDp).toInt()), Bitmap.Config.ARGB_8888)
 
         var clock = ClockMode.NONE
-        val b: Builder = if (data == null) emptyLayout(w, h) else {
+        val b: Builder = if (kind == KIND_CLEAR) {
+            clock = ClockMode.CLEAR
+            clear(w, h, data, info, userScale)
+        } else if (data == null) emptyLayout(w, h) else {
             // shrink everything together until it fits
             fun layout(f: Float): Pair<Builder, ClockMode> = when (kind) {
                 KIND_SMALL -> small(w, h, data, f) to ClockMode.NONE
@@ -159,6 +165,7 @@ object WidgetRenderer {
         } + when (clock) {   // the part of the widget reserved for the system clock
             ClockMode.WIDE -> listOf("clock" to RectF(w * 0.05f, h * 0.14f, w * 0.49f, h * 0.84f))
             ClockMode.TALL -> listOf("clock" to RectF(w * 0.07f, h * 0.06f, w * 0.93f, h * 0.68f))
+            ClockMode.CLEAR -> listOf("clock" to RectF(w * 0.03f, h * 0.285f, w * 0.61f, h * 0.585f), "date" to RectF(w * 0.03f, h * 0.60f, w * 0.61f, h * 0.72f))
             else -> emptyList()
         }
         for ((n, r) in boxes) if (r.left < 0f || r.top < 0f || r.right > w || r.bottom > h) problems.add("$tag outside: $n $r")
@@ -186,7 +193,19 @@ object WidgetRenderer {
 
     private val iconCache = HashMap<Int, Bitmap>()
     private fun icons(ctx: Context, res: Int): Bitmap? = iconCache.getOrPut(res) {
-        BitmapFactory.decodeResource(ctx.resources, res) ?: return null
+        BitmapFactory.decodeResource(ctx.resources, res) ?: ctx.getDrawable(res)?.let { d ->   // small line icons are vectors: add a soft shadow
+            val n = 96
+            val shape = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+            d.setBounds(6, 6, n - 6, n - 6); d.draw(Canvas(shape))
+            val out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+            val off = IntArray(2)
+            val glow = shape.extractAlpha(Paint().apply { maskFilter = android.graphics.BlurMaskFilter(5f, android.graphics.BlurMaskFilter.Blur.NORMAL) }, off)
+            Canvas(out).apply {
+                drawBitmap(glow, off[0].toFloat(), off[1] + 2f, Paint().apply { color = 0xB0000000.toInt() })
+                drawBitmap(shape, 0f, 0f, null)
+            }
+            out
+        } ?: return null
     }
 
     /** 縣市＋鄉鎮放得下就全寫；要縮很小才放得下時，只寫鄉鎮，字比較大 */
@@ -308,6 +327,75 @@ object WidgetRenderer {
         return b to ClockMode.TALL
     }
 
+    // ---------------------------------------------------------------- 透明時鐘
+    // time and date are system clocks in widget_clear.xml (time 21–66 %, date 60–72 % of the height); keep in step with it
+    private fun clear(w: Float, h: Float, d: WData?, info: ClearInfo?, f: Float): Builder {
+        val b = Builder()
+        val x0 = w * 0.03f
+        val x1 = w * 0.97f
+        val leftW = w * 0.60f
+        val row = h * 0.12f                       // height of one text line
+        val s0 = min(h * 0.086f * f, row / 1.18f)
+        fun base(top: Float, s: Float, tf: Typeface) = top + (row - lineH(s, tf)) / 2 + ascent(s, tf)
+
+        if (d != null) {
+            val city = cityText(d.city, leftW, s0, tfMed)
+            val cs = fit(city, leftW, s0, 5f, tfMed)
+            b.text(city, x0, base(h * 0.01f, cs, tfMed), cs, tfMed, maxW = leftW)
+        }
+        if (info != null && info.holiday.isNotEmpty()) {
+            val s = fit(info.holiday, leftW, s0 * 0.92f, 5f, tfReg)
+            b.text(info.holiday, x0, base(h * 0.135f, s, tfReg), s, tfReg, maxW = leftW)
+        }
+        if (info != null && info.alarm.isNotEmpty()) {
+            val maxW = w * 0.33f
+            var s = s0
+            while (s > 5f && width(info.alarm, s, tfReg) + s * 1.45f > maxW) s *= 0.97f
+            val bl = base(h * 0.01f, s, tfReg)
+            b.text(info.alarm, x1, bl, s, tfReg, Paint.Align.RIGHT)
+            val i = s * 1.15f
+            b.icon(R.drawable.ic_i_alarm, x1 - width(info.alarm, s, tfReg) - s * 1.4f, bl - s * 0.36f - i / 2, i)
+        }
+
+        val line = if (d == null) "點我更新天氣" else d.cond + (if (d.feels.isNotEmpty()) " 體感${d.feels}" else "") + (if (d.pop > 0) " " + popText(d.pop) else "")
+        val ls = fit(line, leftW, s0, 5f, tfReg)
+        b.text(line, x0, base(h * 0.735f, ls, tfReg), ls, tfReg, maxW = leftW)
+
+        if (d != null) {
+            // right column: icon, temperature, high over low
+            val colW = w * 0.32f
+            val cx = x1 - colW / 2
+            val iconS = min(h * 0.44f, colW * 0.95f)
+            b.icon(d.icon, cx - iconS / 2, h * 0.61f - iconS, iconS)
+            var ts = min(h * 0.155f * f, h * 0.20f)
+            fun side(t: Float) = max(width(d.hi, t * 0.52f, tfReg), width(d.lo, t * 0.52f, tfReg))
+            while (ts > 8f && width(d.temp, ts, tfReg) + ts * 0.18f + side(ts) > colW) ts *= 0.97f
+            val total = width(d.temp, ts, tfReg) + ts * 0.18f + side(ts)
+            val left = cx - total / 2
+            val mid = h * 0.735f
+            b.text(d.temp, left, mid + ts * 0.36f, ts, tfReg)
+            b.text(d.hi, left + total, mid - ts * 0.09f, ts * 0.52f, tfReg, Paint.Align.RIGHT)
+            b.text(d.lo, left + total, mid + ts * 0.50f, ts * 0.52f, tfReg, Paint.Align.RIGHT)
+        }
+
+        // device line
+        val items = if (info == null) emptyList() else listOf(R.drawable.ic_i_storage to info.storage, R.drawable.ic_i_memory to info.memory, R.drawable.ic_i_thermo to info.battery).filter { it.second.isNotEmpty() }
+        if (items.isNotEmpty()) {
+            var s = s0 * 0.88f
+            fun len(t: Float) = items.sumOf { (width(it.second, t, tfReg) + t * 1.45f).toDouble() }.toFloat() + t * 0.8f * (items.size - 1)
+            while (s > 5f && len(s) > x1 - x0) s *= 0.97f
+            val bl = base(h * 0.865f, s, tfReg)
+            var x = x0
+            for ((ic, t) in items) {
+                val i = s * 1.2f
+                b.icon(ic, x, bl - s * 0.36f - i / 2, i)
+                b.text(t, x + s * 1.45f, bl, s, tfReg)
+                x += s * 1.45f + width(t, s, tfReg) + s * 0.8f
+            }
+        }
+        return b
+    }
+
     // ---------------------------------------------------------------- 逐時
     private fun hourly(w: Float, h: Float, d: WData, f: Float): Builder {
         val b = Builder()
@@ -422,5 +510,6 @@ object WidgetRenderer {
         city = "屏東縣 三地門鄉", temp = "-12°", cond = "雷雨伴冰雹", hi = "38°", lo = "-12°", pop = 100, icon = icon,
         hours = (0 until 6).map { WHour(if (it == 0) "現在" else "${(it + 20) % 24}時", hourIcon, "${-10 + it}°") },
         days = listOf("今天", "明天", "週三", "週四", "週五").mapIndexed { i, n -> WDay(n, hourIcon, "${-12 + i}°", "${36 + i}°", 100 - i * 20) },
+        feels = "-12°",
     )
 }

@@ -295,6 +295,7 @@ fun WidgetPreviewScreen(onBack: () -> Unit) {
                 Triple("時鐘 4×2", 340, 170),
                 Triple("逐時 4×1", 340, 90),
                 Triple("大張 4×4", 340, 340),
+                Triple("透明時鐘 4×2（直接浮在桌布上）", 340, 190),
             )
             items.forEachIndexed { i, (name, wdp, hdp) ->
                 Text(name, color = Soft, fontSize = 13.sp)

@@ -38,8 +38,16 @@ class ClockWidget : BaseWidget()
 class HourlyWidget : BaseWidget()
 class LargeWidget : BaseWidget()
 
+/** 透明時鐘：鬧鐘一改就跟著更新 */
+class ClearWidget : BaseWidget() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) WidgetUpdater.updateKind(context, 4)
+        else super.onReceive(context, intent)
+    }
+}
+
 object WidgetUpdater {
-    private val providers = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java)
+    private val providers = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java, ClearWidget::class.java)
     const val FRAMES = 12
 
     /** 測試用：顯示極端資料（長地名、負溫、100% 降雨） */
@@ -49,14 +57,17 @@ object WidgetUpdater {
         is ClockWidget -> 1
         is HourlyWidget -> 2
         is LargeWidget -> 3
+        is ClearWidget -> 4
         else -> 0
     }
 
     fun updateAll(ctx: Context) {
+        for (kind in providers.indices) updateKind(ctx, kind)
+    }
+
+    fun updateKind(ctx: Context, kind: Int) {
         val mgr = AppWidgetManager.getInstance(ctx)
-        providers.forEachIndexed { kind, cls ->
-            for (id in mgr.getAppWidgetIds(ComponentName(ctx, cls))) updateOne(ctx, mgr, id, kind)
-        }
+        for (id in mgr.getAppWidgetIds(ComponentName(ctx, providers[kind]))) updateOne(ctx, mgr, id, kind)
     }
 
     /**
@@ -89,6 +100,7 @@ object WidgetUpdater {
             hi = d?.let { WeatherInfo.deg(it.tMax) } ?: "--",
             lo = d?.let { WeatherInfo.deg(it.tMin) } ?: "--",
             pop = d?.pop ?: 0,
+            feels = WeatherInfo.deg(w.current.feels),
             icon = WeatherInfo.icon(w.current.code, w.current.isDay),
             hours = w.hourly.take(6).mapIndexed { i, h ->
                 WHour(if (i == 0) "現在" else WeatherInfo.hourLabel(h.time, w.utcOffset), WeatherInfo.icon(h.code, h.isDay), WeatherInfo.deg(h.temp))
@@ -99,9 +111,9 @@ object WidgetUpdater {
         )
     }
 
-    /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張；widthDp/heightDp 為小工具實際大小（0 = 未知，用預設） */
+    /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張 4=透明時鐘；widthDp/heightDp 為小工具實際大小（0 = 未知，用預設） */
     fun buildFor(ctx: Context, kind: Int, widthDp: Float = 0f, heightDp: Float = 0f): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, R.layout.widget_base)
+        val rv = RemoteViews(ctx.packageName, if (kind == 4) R.layout.widget_clear else R.layout.widget_base)
         val (city, w) = Repository.primary(ctx)
         val user = AppSettings(ctx).widgetScale.coerceIn(0.6f, 1.8f)
 
@@ -110,6 +122,12 @@ object WidgetUpdater {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         rv.setOnClickPendingIntent(R.id.root, open)
+
+        if (kind == 4) {   // no background, the clock is always visible
+            val info = if (stress) ClearInfo.STRESS else ClearInfo.read(ctx)
+            rv.setImageViewBitmap(R.id.overlay, WidgetRenderer.render(ctx, kind, widthDp, heightDp, dataFor(w, city.name), user, info).bitmap)
+            return rv
+        }
 
         // animated background frames
         val set = if (w != null) WeatherInfo.widgetSet(WeatherInfo.scene(w), w.current.code) else "partly"

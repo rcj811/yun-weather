@@ -3,6 +3,7 @@
     <string name="app_name">云天氣</string>
     <string name="w_small">云天氣・小方塊</string>
     <string name="w_clock">云天氣・時鐘</string>
+    <string name="w_clear">云天氣 透明時鐘</string>
     <string name="w_hourly">云天氣・逐時</string>
     <string name="w_large">云天氣・大張</string>
 </resources>

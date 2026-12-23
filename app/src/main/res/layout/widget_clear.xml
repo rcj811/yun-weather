@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 透明時鐘：沒有底圖，直接浮在桌布上。比例要和 WidgetRenderer.clear() 一致 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView android:id="@+id/overlay" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false">
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="58" android:orientation="vertical">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="21" />
+            <TextClock android:id="@+id/timeClear" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="45" android:gravity="center_vertical|start" android:format12Hour="h:mm" android:format24Hour="HH:mm" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10dp" android:autoSizeMaxTextSize="160dp" android:autoSizeStepGranularity="0.5dp" android:fontFamily="sans-serif-light" android:shadowColor="#CC000000" android:shadowDy="1" android:shadowRadius="5" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="34" />
+        </LinearLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="39" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false">
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="58" android:orientation="vertical">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="60" />
+            <TextClock android:id="@+id/dateClear" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="12" android:gravity="center_vertical|start" android:format12Hour="M月d日 EEEE" android:format24Hour="M月d日 EEEE" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="5dp" android:autoSizeMaxTextSize="160dp" android:autoSizeStepGranularity="0.5dp" android:fontFamily="sans-serif" android:shadowColor="#CC000000" android:shadowDy="1" android:shadowRadius="5" android:textColor="#FFFFFF" android:includeFontPadding="false" android:maxLines="1" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="28" />
+        </LinearLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="39" />
+    </LinearLayout>
+</FrameLayout>

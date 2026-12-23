@@ -23,8 +23,8 @@ class WidgetHostTestActivity : Activity() {
     private val placed = mutableListOf<Pair<String, android.view.View>>()
     private var oldScale = 1f
 
-    private val classes = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java)
-    private val names = listOf("小方塊", "時鐘", "逐時", "大張")
+    private val classes = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java, ClearWidget::class.java)
+    private val names = listOf("小方塊", "時鐘", "逐時", "大張", "透明時鐘")
 
     // (kind, widthDp, heightDp): phones, resized, narrow and tablet sizes
     private val specs = listOf(
@@ -32,6 +32,7 @@ class WidgetHostTestActivity : Activity() {
         Triple(1, 330, 160), Triple(1, 380, 200), Triple(1, 260, 150), Triple(1, 200, 110), Triple(1, 620, 260), Triple(1, 360, 120), Triple(1, 328, 171), Triple(1, 180, 200), Triple(1, 250, 240),
         Triple(2, 330, 80), Triple(2, 400, 110), Triple(2, 200, 60), Triple(2, 620, 120),
         Triple(3, 330, 330), Triple(3, 300, 460), Triple(3, 200, 200), Triple(3, 620, 480),
+        Triple(4, 330, 190), Triple(4, 360, 160), Triple(4, 280, 150), Triple(4, 200, 130), Triple(4, 340, 260), Triple(4, 620, 260), Triple(4, 180, 220),
     )
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
@@ -71,6 +72,7 @@ class WidgetHostTestActivity : Activity() {
             val view = host.createView(this, id, mgr.getAppWidgetInfo(id))
             placed += "${names[kind]} ${w}x${h}" to view
             val box = FrameLayout(this)
+            if (kind == 4) box.setBackgroundResource(if (ids.size % 2 == 0) tw.rcj811.yunweather.R.drawable.scene_fog else tw.rcj811.yunweather.R.drawable.scene_clear_day)   // stand-in wallpapers
             box.addView(view, FrameLayout.LayoutParams(dp(w.toFloat()), dp(h.toFloat())))
             view.pivotX = 0f; view.pivotY = 0f; view.scaleX = s; view.scaleY = s
             col.addView(box, LinearLayout.LayoutParams(dp(w * s), dp(h * s)))
@@ -81,6 +83,12 @@ class WidgetHostTestActivity : Activity() {
 
     /** check the views the "launcher" really shows, then write one line per problem to the log */
     private fun report() {
+        // holiday table against known dates
+        for ((ymd, want) in listOf(20261225 to "行憲紀念日", 20270205 to "除夕", 20270206 to "春節", 20270405 to "清明節", 20270609 to "端午節", 20270915 to "中秋節", 20280404 to "兒童節・清明節")) {
+            val c = java.util.Calendar.getInstance().apply { set(ymd / 10000, ymd / 100 % 100 - 1, ymd % 100, 12, 0) }
+            val got = Holidays.nameOf(c)
+            if (got != want) WidgetRenderer.problems.add("holiday $ymd: $got, expected $want")
+        }
         for ((name, v) in placed) {
             val overlay = v.findViewById<android.widget.ImageView>(tw.rcj811.yunweather.R.id.overlay)
             if (overlay?.drawable == null) WidgetRenderer.problems.add("$name: nothing drawn")
