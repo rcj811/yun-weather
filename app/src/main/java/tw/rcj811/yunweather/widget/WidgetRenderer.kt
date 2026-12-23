@@ -359,6 +359,7 @@ object WidgetRenderer {
         val line = d.cond + "  " + rangeText(d) + (if (d.pop > 0) "  " + popText(d.pop) else "")
         val ls = fit(line, innerW, h * 0.048f * f, 7f, tfReg)
         y += h * 0.01f
+        if (width(line, ls, tfReg) > textW) y = max(y, pad + iconS * 0.95f)   // long line: start below the icon
         b.text(line, pad, y + ascent(ls, tfReg), ls, tfReg, maxW = innerW); y += lineH(ls, tfReg)
         y = max(y, pad + iconS) + h * 0.025f
 
