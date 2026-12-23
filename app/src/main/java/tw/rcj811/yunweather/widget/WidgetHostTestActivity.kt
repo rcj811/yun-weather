@@ -28,11 +28,11 @@ class WidgetHostTestActivity : Activity() {
 
     // (kind, widthDp, heightDp): phones, resized, narrow and tablet sizes
     private val specs = listOf(
+        Triple(4, 330, 190), Triple(4, 360, 160), Triple(4, 280, 150), Triple(4, 200, 130), Triple(4, 340, 260), Triple(4, 620, 260), Triple(4, 180, 220),
         Triple(0, 150, 150), Triple(0, 110, 110), Triple(0, 330, 150), Triple(0, 180, 230),
         Triple(1, 330, 160), Triple(1, 380, 200), Triple(1, 260, 150), Triple(1, 200, 110), Triple(1, 620, 260), Triple(1, 360, 120), Triple(1, 328, 171), Triple(1, 180, 200), Triple(1, 250, 240),
         Triple(2, 330, 80), Triple(2, 400, 110), Triple(2, 200, 60), Triple(2, 620, 120),
         Triple(3, 330, 330), Triple(3, 300, 460), Triple(3, 200, 200), Triple(3, 620, 480),
-        Triple(4, 330, 190), Triple(4, 360, 160), Triple(4, 280, 150), Triple(4, 200, 130), Triple(4, 340, 260), Triple(4, 620, 260), Triple(4, 180, 220),
     )
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()

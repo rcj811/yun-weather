@@ -12,6 +12,7 @@ adb install -r "$APK" || exit 1
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p; done
 adb emu geo fix 121.5637 25.0375
 adb logcat -c
+adb shell settings put global hide_error_dialogs 1   # the emulator's own launcher sometimes hangs and its dialog covers the screenshots
 
 start --es screen main
 sleep 25
