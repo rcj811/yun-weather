@@ -39,7 +39,7 @@ enum class Scene(
     RAIN_NIGHT(R.drawable.scene_rain_night, R.drawable.wscene_rain_night, 0.5f, 0.1f, false, true, 0xFF06080D, 0xFF7FB2F0),
     THUNDER(R.drawable.scene_thunder_dark, R.drawable.wscene_thunder, 0.5f, 0.1f, false, false, 0xFF110F1C, 0xFFC7B8FF),
     SNOW(R.drawable.scene_snow, R.drawable.wscene_snow, 0.5f, 0.1f, false, false, 0xFF19222C, 0xFFE6F0FA),
-    TYPHOON(R.drawable.scene_thunder, R.drawable.wscene_rain_night, 0.5f, 0.1f, false, true, 0xFF07090F, 0xFF9EC9FF),
+    TYPHOON(R.drawable.scene_typhoon, R.drawable.wscene_typhoon, 0.5f, 0.1f, false, true, 0xFF0C1113, 0xFF9EC9FF),
 }
 
 object WeatherInfo {
@@ -89,14 +89,19 @@ object WeatherInfo {
 
     fun icon(code: Int, isDay: Boolean): Int = when (kind(code)) {
         Kind.CLEAR -> if (isDay) R.drawable.ic_w_sun else R.drawable.ic_w_moon
-        Kind.MOSTLY_CLEAR, Kind.PARTLY -> if (isDay) R.drawable.ic_w_sun_cloud else R.drawable.ic_w_moon_cloud
+        Kind.MOSTLY_CLEAR -> if (isDay) R.drawable.ic_w_sun_few else R.drawable.ic_w_moon_few
+        Kind.PARTLY -> if (isDay) R.drawable.ic_w_sun_cloud else R.drawable.ic_w_moon_cloud
         Kind.CLOUDY -> R.drawable.ic_w_cloud
         Kind.FOG -> R.drawable.ic_w_fog
         Kind.DRIZZLE -> R.drawable.ic_w_drizzle
-        Kind.RAIN, Kind.HEAVY_RAIN -> R.drawable.ic_w_rain
+        Kind.RAIN -> R.drawable.ic_w_rain
+        Kind.HEAVY_RAIN -> R.drawable.ic_w_heavy
         Kind.THUNDER -> R.drawable.ic_w_thunder
         Kind.SNOW -> R.drawable.ic_w_snow
     }
+
+    /** 現在的天氣圖示；颱風／強風時用颱風標誌 */
+    fun iconNow(w: Weather): Int = if (isStorm(w.current)) R.drawable.ic_w_typhoon else icon(w.current.code, w.current.isDay)
 
     /** 陣風達 75 公里/時（約 9 級）或平均風速 50 公里/時以上，視為颱風／強風 */
     fun isStorm(c: Current) = c.windGust >= 75 || c.windSpeed >= 50
@@ -122,7 +127,7 @@ object WeatherInfo {
     /** 圖卡上要疊加的動畫 */
     fun anims(scene: Scene, code: Int): List<Anim> {
         val l = mutableListOf<Anim>()
-        if (scene == Scene.TYPHOON) return listOf(Anim.HEAVY_RAIN, Anim.STORM)
+        if (scene == Scene.TYPHOON) return listOf(Anim.STORM)
         if (scene.hasSun) l.add(Anim.SUN)
         if (scene == Scene.CLEAR_DUSK) l.add(Anim.GLITTER)
         if (scene == Scene.CLEAR_NIGHT || scene == Scene.PARTLY_NIGHT) l.add(Anim.STARS)

@@ -119,7 +119,7 @@ fun CityManagerScreen(vm: MainViewModel, onBack: () -> Unit) {
                         .background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (w != null) Image(painterResource(WeatherInfo.icon(w.current.code, w.current.isDay)), null, Modifier.size(34.dp))
+                    if (w != null) Image(painterResource(WeatherInfo.iconNow(w)), null, Modifier.size(34.dp))
                     else Spacer(Modifier.size(34.dp))
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(c.name, color = Color.White, fontSize = 16.sp)

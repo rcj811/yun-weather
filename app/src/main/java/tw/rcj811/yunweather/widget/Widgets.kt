@@ -101,7 +101,7 @@ object WidgetUpdater {
             lo = d?.let { WeatherInfo.deg(it.tMin) } ?: "--",
             pop = d?.pop ?: 0,
             feels = WeatherInfo.deg(w.current.feels),
-            icon = WeatherInfo.icon(w.current.code, w.current.isDay),
+            icon = WeatherInfo.iconNow(w),
             hours = w.hourly.take(6).mapIndexed { i, h ->
                 WHour(if (i == 0) "現在" else WeatherInfo.hourLabel(h.time, w.utcOffset), WeatherInfo.icon(h.code, h.isDay), WeatherInfo.deg(h.temp))
             },

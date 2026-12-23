@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -175,15 +176,32 @@ private fun Hero(city: City, w: Weather?, scene: Scene, code: Int, animate: Bool
                 Text(city.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, style = TextStyle(shadow = shadow))
             }
             if (w != null) {
-                Text(
-                    WeatherInfo.deg(w.current.temp), color = Color.White, fontSize = 112.sp, fontWeight = FontWeight.ExtraLight,
-                    style = TextStyle(shadow = shadow), modifier = Modifier.offset(x = (-4).dp),
-                )
+                // the big icon and the big word say what the weather is before anything is read
+                val forced = scene != WeatherInfo.scene(w)      // only in screenshots of a chosen scene
+                val icon = if (!forced) WeatherInfo.iconNow(w) else if (scene == Scene.TYPHOON) tw.rcj811.yunweather.R.drawable.ic_w_typhoon else WeatherInfo.icon(code, !scene.night)
+                val bob = if (animate) rememberInfiniteTransition(label = "icon").animateFloat(
+                    -3f, 3f, infiniteRepeatable(tween(2600, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
+                ) else null
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        WeatherInfo.deg(w.current.temp), color = Color.White, fontSize = 104.sp, fontWeight = FontWeight.ExtraLight, maxLines = 1, softWrap = false,
+                        style = TextStyle(shadow = shadow), modifier = Modifier.offset(x = (-4).dp),
+                    )
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        Image(painterResource(icon), WeatherInfo.conditionText(w), Modifier.size(132.dp).graphicsLayer { translationY = (bob?.value ?: 0f) * density })
+                    }
+                }
                 val d = w.today
-                Text(
-                    WeatherInfo.conditionText(w) + (d?.let { "　↑${WeatherInfo.deg(it.tMax)}  ↓${WeatherInfo.deg(it.tMin)}" } ?: ""),
-                    color = Color.White, fontSize = 18.sp, style = TextStyle(shadow = shadow),
-                )
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.Center) {
+                    Text(
+                        if (!forced) WeatherInfo.conditionText(w) else if (scene == Scene.TYPHOON) "颱風／強風" else WeatherInfo.text(code),
+                        color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, style = TextStyle(shadow = shadow),
+                    )
+                    if (d != null) Text(
+                        "↑${WeatherInfo.deg(d.tMax)}  ↓${WeatherInfo.deg(d.tMin)}", color = Color.White, fontSize = 20.sp, maxLines = 1, softWrap = false,
+                        style = TextStyle(shadow = shadow), modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
                 // each item stays in one piece; with a large system font whole items move to the next line
                 androidx.compose.foundation.layout.FlowRow(
                     Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),

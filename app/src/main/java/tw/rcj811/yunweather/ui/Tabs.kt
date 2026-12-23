@@ -88,7 +88,7 @@ fun BottomTabs(tab: Int, bg: Color, modifier: Modifier, onTab: (Int) -> Unit) {
 @Composable
 private fun ScenePage(scene: Scene, title: String, sub: String, topBar: @Composable () -> Unit = {}, content: LazyListScope.() -> Unit) {
     val bg = Color(scene.bg)
-    val back = when (scene) { Scene.RAIN_DAY -> R.drawable.glass_day; Scene.RAIN_NIGHT, Scene.TYPHOON -> R.drawable.glass_night; else -> scene.hero }
+    val back = when (scene) { Scene.RAIN_DAY -> R.drawable.glass_day; Scene.RAIN_NIGHT -> R.drawable.glass_night; else -> scene.hero }
     // pointerInput: the detail page lies on top of the pager, touches must not fall through
     Box(Modifier.fillMaxSize().background(bg).pointerInput(Unit) {}) {
         Image(painterResource(back), null, Modifier.fillMaxWidth().height(340.dp), contentScale = ContentScale.Crop)

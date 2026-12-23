@@ -125,7 +125,7 @@ fun SceneView(scene: Scene, code: Int, animate: Boolean, modifier: Modifier = Mo
                 Anim.THUNDER -> drawThunder(t)
                 Anim.LIGHT_RAIN -> drawRain(rain, t, 70, 0.6f, 0.35f, slant = 0.06f)
                 Anim.GLITTER -> drawGlitter(sun, (size.height - dh) / 2 + 0.665f * dh, t)
-                Anim.STORM -> { drawRain(rain, t, 180, 1.1f, 0.6f, slant = 0.55f); drawBlobs(blobs, t * 6f, 0.07f) }
+                Anim.STORM -> { drawRain(rain, t, 180, 1.1f, 0.6f, slant = 1.15f); drawBlobs(blobs, t * 6f, 0.07f) }
             }
         }
     }
