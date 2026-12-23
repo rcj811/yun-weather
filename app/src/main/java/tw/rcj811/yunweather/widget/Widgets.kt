@@ -103,7 +103,7 @@ object WidgetUpdater {
     fun buildFor(ctx: Context, kind: Int, widthDp: Float = 0f, heightDp: Float = 0f): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.widget_base)
         val (city, w) = Repository.primary(ctx)
-        val user = AppSettings(ctx).widgetScale
+        val user = AppSettings(ctx).widgetScale.coerceIn(0.6f, 1.8f)
         // the user's font-size choice: lay out as if the widget were smaller/larger; the picture is stretched to the real size
         val wDp = if (widthDp > 0) widthDp / user else 0f
         val hDp = if (heightDp > 0) heightDp / user else 0f

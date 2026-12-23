@@ -43,7 +43,7 @@ class WidgetHostTestActivity : Activity() {
         WidgetUpdater.stress = intent.getBooleanExtra("stress", false)
         val settings = AppSettings(this)
         oldScale = settings.widgetScale
-        settings.widgetScale = intent.getFloatExtra("wscale", 1f)
+        settings.widgetScale = intent.getFloatExtra("wscale", 0f).takeIf { it > 0f } ?: 1f
 
         host = AppWidgetHost(this, 7071)
         host.startListening()

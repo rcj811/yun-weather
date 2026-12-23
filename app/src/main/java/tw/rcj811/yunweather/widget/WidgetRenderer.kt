@@ -186,7 +186,7 @@ object WidgetRenderer {
 
     /** 縣市＋鄉鎮放得下就全寫；要縮很小才放得下時，只寫鄉鎮，字比較大 */
     private fun cityText(full: String, maxW: Float, start: Float, tf: Typeface): String =
-        if (width(full, start * 0.75f, tf) <= maxW) full else full.substringAfterLast(' ')
+        if (width(full, max(start * 0.75f, 6f), tf) <= maxW) full else full.substringAfterLast(' ')
 
     private fun popText(pop: Int) = if (pop > 0) "☂${pop}%" else ""
     private fun rangeText(d: WData) = "↑${d.hi} ↓${d.lo}"
