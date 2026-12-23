@@ -106,6 +106,8 @@ object WidgetRenderer {
     }
 
     // ---------------------------------------------------------------- public
+    // one at a time: the measuring paint and icon cache are shared, and updates can arrive from several threads
+    @Synchronized
     fun render(ctx: Context, kind: Int, widthDp: Float, heightDp: Float, data: WData?): Rendered {
         val w = if (widthDp > 40f) widthDp else defaultSize[kind][0]
         val h = if (heightDp > 30f) heightDp else defaultSize[kind][1]
