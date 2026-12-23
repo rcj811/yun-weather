@@ -21,6 +21,10 @@ adb shell settings put system font_scale 1.3
 start --es screen main; sleep 9
 for i in 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do adb shell input swipe 540 1800 540 500 700; sleep 2; shot "$(printf '05_%02d_scroll' $i)"; done
 sleep 6; shot 05_16_radar
+# end of the page: tap 播放近 3 小時, look at the map, then open it full screen
+adb shell input tap 262 512; adb shell input swipe 540 700 540 1500 600; sleep 9; shot 05_17_radar_play
+adb shell input tap 540 700; sleep 3; shot 05_18_radar_full
+adb shell input keyevent KEYCODE_BACK; sleep 1
 for t in 1 2 3 4; do start --es screen main --ei tab $t; sleep 8; shot 06_tab${t}_a; adb shell input swipe 540 1800 540 500 700; sleep 2; shot 06_tab${t}_b; done
 start --es screen main --ei day 1; sleep 8
 for i in 1 2 3 4 5; do shot 07_day_$i; adb shell input swipe 540 1800 540 500 700; sleep 2; done
