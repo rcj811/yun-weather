@@ -144,7 +144,7 @@ object WidgetRenderer {
             res.first
         }
         if (checking) check(b, kind, w, h, clock)
-        draw(ctx, Canvas(bmp), b, pxPerDp)
+        draw(ctx, Canvas(bmp), b, pxPerDp, if (kind == KIND_CLEAR) 0xE6000000.toInt() else 0x99000000.toInt())
         return Rendered(bmp, clock)
     }
 
@@ -176,14 +176,14 @@ object WidgetRenderer {
         }
     }
 
-    private fun draw(ctx: Context, c: Canvas, b: Builder, scale: Float) {
+    private fun draw(ctx: Context, c: Canvas, b: Builder, scale: Float, shadow: Int) {
         c.scale(scale, scale)
         val p = Paint(TEXT_FLAGS).apply { hinting = Paint.HINTING_OFF }
         val ip = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         for (op in b.ops) when (op) {
             is Op.T -> {
                 p.typeface = op.tf; p.textSize = op.size; p.textAlign = op.align; p.color = op.color
-                p.setShadowLayer(max(2f, op.size * 0.12f), 0f, max(0.6f, op.size * 0.03f), 0x99000000.toInt())
+                p.setShadowLayer(max(2f, op.size * 0.12f), 0f, max(0.6f, op.size * 0.03f), shadow)
                 c.drawText(op.text, op.x, op.base, p)
             }
             is Op.I -> icons(ctx, op.res)?.let { c.drawBitmap(it, null, op.r, ip) }
