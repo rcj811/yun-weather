@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package tw.rcj811.yunweather.ui
 
 import androidx.compose.animation.core.LinearEasing
@@ -148,7 +150,14 @@ private fun Hero(city: City, w: Weather?, scene: Scene, code: Int, animate: Bool
                     WeatherInfo.conditionText(w) + (d?.let { "　↑${WeatherInfo.deg(it.tMax)}  ↓${WeatherInfo.deg(it.tMin)}" } ?: ""),
                     color = Color.White, fontSize = 18.sp, style = TextStyle(shadow = shadow),
                 )
-                Text("體感 ${WeatherInfo.deg(w.current.feels)}　濕度 ${w.current.humidity}%　今日降雨 ${d?.pop ?: 0}%", color = Soft, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                // each item stays in one piece; with a large system font whole items move to the next line
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    listOf("體感 ${WeatherInfo.deg(w.current.feels)}", "濕度 ${w.current.humidity}%", "降雨 ${d?.pop ?: 0}%").forEach {
+                        Text(it, color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp, softWrap = false, maxLines = 1, style = TextStyle(shadow = shadow))
+                    }
+                }
             }
         }
     }

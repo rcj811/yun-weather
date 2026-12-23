@@ -19,7 +19,8 @@ sleep 25
 shot 01_main
 for i in 2 3 4 5 6; do adb shell input swipe 540 1900 540 700 500; sleep 2; shot 0${i}_scroll; done
 
-for s in THUNDER SNOW CLEAR_DAY PARTLY_DAY CLEAR_NIGHT CLEAR_DUSK FOG RAIN_DAY; do
+adb shell settings put system font_scale 1.3      # many users read with large text
+for s in THUNDER SNOW CLEAR_DAY PARTLY_DAY PARTLY_NIGHT CLEAR_NIGHT CLEAR_DUSK CLOUDY_DAY CLOUDY_NIGHT FOG RAIN_DAY RAIN_NIGHT TYPHOON; do
   start --es screen main --es scene $s
   sleep 11
   shot "10_${s}_a"
@@ -30,6 +31,7 @@ for s in THUNDER SNOW CLEAR_DAY PARTLY_DAY CLEAR_NIGHT CLEAR_DUSK FOG RAIN_DAY; 
     adb pull /sdcard/thunder.mp4 shots/thunder.mp4 || true
   fi
 done
+adb shell settings put system font_scale 1.0
 
 start --es screen widgets
 sleep 6
