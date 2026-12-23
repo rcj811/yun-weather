@@ -49,6 +49,7 @@ adb shell cmd locale set-app-locales $PKG --user 0 --locales zh-TW
 widgetpass normal
 widgetpass stress --ez stress true
 widgetpass xl --ez stress true --ef wscale 1.45
+widgetpass xlnormal --ef wscale 1.45
 adb shell cmd locale set-app-locales $PKG --user 0 --locales en-US
 widgetpass english --ez stress true
 adb shell cmd locale set-app-locales $PKG --user 0 --locales zh-TW
@@ -64,7 +65,7 @@ grep -E "FATAL EXCEPTION|AndroidRuntime" -A 30 shots/logcat_full.txt > shots/cra
 if grep -q "FATAL EXCEPTION" shots/crash.txt; then echo "App crashed"; cat shots/crash.txt; exit 1; fi
 grep WIDGETCHECK shots/logcat_full.txt > shots/widgetcheck.txt || true
 cat shots/widgetcheck.txt
-if grep -q "PROBLEM" shots/widgetcheck.txt || [ "$(grep -c 'DONE widgets=21 problems=0' shots/widgetcheck.txt)" -lt 4 ]; then
+if grep -q "PROBLEM" shots/widgetcheck.txt || [ "$(grep -c 'DONE widgets=21 problems=0' shots/widgetcheck.txt)" -lt 5 ]; then
   echo "::error::小工具檢查沒過（字重疊、斷行、超出或被截斷）"; exit 1; fi
 if adb shell pidof $PKG; then echo "App alive"; else echo "App not running"; fi
 exit 0

@@ -184,6 +184,10 @@ object WidgetRenderer {
         BitmapFactory.decodeResource(ctx.resources, res) ?: return null
     }
 
+    /** 縣市＋鄉鎮放得下就全寫；要縮很小才放得下時，只寫鄉鎮，字比較大 */
+    private fun cityText(full: String, maxW: Float, start: Float, tf: Typeface): String =
+        if (width(full, start * 0.75f, tf) <= maxW) full else full.substringAfterLast(' ')
+
     private fun popText(pop: Int) = if (pop > 0) "☂${pop}%" else ""
     private fun rangeText(d: WData) = "↑${d.hi} ↓${d.lo}"
 
@@ -204,8 +208,10 @@ object WidgetRenderer {
             // square: city + icon on top, temperature, condition, range at the bottom
             val iconS = min(h * 0.26f, w * 0.30f) * f
             b.icon(d.icon, w - pad - iconS, pad, iconS)
-            val cityS = fit(d.city, innerW - iconS - pad * 0.4f, min(h * 0.105f, iconS * 0.6f) * max(f, 0.8f), 6f, tfMed)
-            b.text(d.city, pad, pad + ascent(cityS, tfMed), cityS, tfMed, maxW = innerW - iconS - pad * 0.4f)
+            val cityMax = min(h * 0.105f, iconS * 0.6f) * max(f, 0.8f)
+            val city = cityText(d.city, innerW - iconS - pad * 0.4f, cityMax, tfMed)
+            val cityS = fit(city, innerW - iconS - pad * 0.4f, cityMax, 6f, tfMed)
+            b.text(city, pad, pad + ascent(cityS, tfMed), cityS, tfMed, maxW = innerW - iconS - pad * 0.4f)
 
             val line3 = rangeText(d) + (if (d.pop > 0) "  " + popText(d.pop) else "")
             val s3 = fit(line3, innerW, h * 0.092f * f, 7f, tfReg)
@@ -262,7 +268,8 @@ object WidgetRenderer {
             val rowH = h - 2 * pad
             val s2 = fit(d.cond, rightW, rowH * 0.135f * f, 6f, tfReg)
             val s3 = fit(range, rightW, rowH * 0.125f * f, 6f, tfReg)
-            val s4 = fit(d.city, rightW, rowH * 0.125f * f, 6f, tfMed)
+            val city = cityText(d.city, rightW, rowH * 0.125f * f, tfMed)
+            val s4 = fit(city, rightW, rowH * 0.125f * f, 6f, tfMed)
             val gap = rowH * 0.02f
             val topRowH = rowH - lineH(s2, tfReg) - lineH(s3, tfReg) - lineH(s4, tfMed) - 3 * gap
             val iconS = min(topRowH * 0.92f, rightW * 0.36f)
@@ -273,7 +280,7 @@ object WidgetRenderer {
             var y = pad + topRowH + gap
             b.text(d.cond, w - pad, y + ascent(s2, tfReg), s2, tfReg, Paint.Align.RIGHT, maxW = rightW); y += lineH(s2, tfReg) + gap
             b.text(range, w - pad, y + ascent(s3, tfReg), s3, tfReg, Paint.Align.RIGHT, WHITE, rightW); y += lineH(s3, tfReg) + gap
-            b.text(d.city, w - pad, y + ascent(s4, tfMed), s4, tfMed, Paint.Align.RIGHT, WHITE, rightW)
+            b.text(city, w - pad, y + ascent(s4, tfMed), s4, tfMed, Paint.Align.RIGHT, WHITE, rightW)
             if (topRowH < rowH * 0.3f) b.overflow = true
             return b to ClockMode.WIDE
         }
@@ -281,12 +288,12 @@ object WidgetRenderer {
         val top = h * 0.70f
         val area = h * 0.94f - top
         val x0 = w * 0.07f
-        val iconS = min(area, w * 0.24f)
+        val iconS = min(area, w * 0.20f)
         b.icon(d.icon, x0, top + (area - iconS) / 2, iconS)
         val tx = x0 + iconS + w * 0.03f
         val tw = w * 0.93f - tx
-        val l1 = "${d.temp} ${d.cond} ${d.city}"
-        val s1 = fit(l1, tw, area * 0.40f * f, 6f, tfMed)
+        val l1 = "${d.temp} ${d.cond} ${d.city.substringAfterLast(' ')}"
+        val s1 = fit(l1, tw, area * 0.40f * f, 5f, tfMed)
         val s2 = fit(range, tw, area * 0.38f * f, 6f, tfReg)
         val total = lineH(s1, tfMed) + lineH(s2, tfReg)
         if (total > area) b.overflow = true
@@ -302,12 +309,13 @@ object WidgetRenderer {
         val pad = min(w, h) * 0.10f
         val leftW = min(w * 0.27f, h * 1.6f)
         var ts = fit(d.temp, leftW - pad, h * 0.46f * f, 9f, tfLight)
-        var cs = fit(d.city, leftW - pad, h * 0.15f * f, 7f, tfMed)
+        val city = cityText(d.city, leftW - pad, h * 0.15f * f, tfMed)
+        var cs = fit(city, leftW - pad, h * 0.15f * f, 6f, tfMed)
         val blockH = ts * 0.80f + h * 0.05f + lineH(cs, tfMed)
         if (blockH > h - 2 * pad) { val k = (h - 2 * pad) / blockH; ts *= k; cs *= k }
         val top = (h - (ts * 0.80f + h * 0.05f + lineH(cs, tfMed))) / 2
         b.text(d.temp, pad - ts * 0.04f, top + ts * 0.80f, ts, tfLight)
-        b.text(d.city, pad, top + ts * 0.80f + h * 0.05f + ascent(cs, tfMed), cs, tfMed, color = SOFT, maxW = leftW - pad)
+        b.text(city, pad, top + ts * 0.80f + h * 0.05f + ascent(cs, tfMed), cs, tfMed, color = SOFT, maxW = leftW - pad)
 
         val x0 = leftW + pad * 0.3f
         val avail = w - x0 - pad * 0.6f
@@ -350,7 +358,7 @@ object WidgetRenderer {
         y = max(y, pad + iconS) + h * 0.025f
 
         // hourly strip
-        val withDays = h >= 240f
+        val withDays = h >= 215f
         val stripH = if (withDays) h * 0.23f * f else h - pad - y
         val n = (innerW / 46f).toInt().coerceIn(3, 6).coerceAtMost(d.hours.size)
         if (n > 0) {
