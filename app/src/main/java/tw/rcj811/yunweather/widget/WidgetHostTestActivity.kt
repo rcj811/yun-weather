@@ -23,11 +23,12 @@ class WidgetHostTestActivity : Activity() {
     private val placed = mutableListOf<Pair<String, android.view.View>>()
     private var oldScale = 1f
 
-    private val classes = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java, ClearWidget::class.java)
-    private val names = listOf("小方塊", "時鐘", "逐時", "大張", "透明時鐘")
+    private val classes = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java, ClearWidget::class.java, ClearDarkWidget::class.java)
+    private val names = listOf("小方塊", "時鐘", "逐時", "大張", "透明時鐘", "透明時鐘黑字")
 
     // (kind, widthDp, heightDp): phones, resized, narrow and tablet sizes
     private val specs = listOf(
+        Triple(5, 330, 190), Triple(5, 360, 160), Triple(5, 200, 130), Triple(5, 620, 260),
         Triple(4, 330, 190), Triple(4, 360, 160), Triple(4, 280, 150), Triple(4, 200, 130), Triple(4, 340, 260), Triple(4, 620, 260), Triple(4, 180, 220),
         Triple(0, 150, 150), Triple(0, 110, 110), Triple(0, 330, 150), Triple(0, 180, 230),
         Triple(1, 330, 160), Triple(1, 380, 200), Triple(1, 260, 150), Triple(1, 200, 110), Triple(1, 620, 260), Triple(1, 360, 120), Triple(1, 328, 171), Triple(1, 180, 200), Triple(1, 250, 240),
@@ -72,7 +73,7 @@ class WidgetHostTestActivity : Activity() {
             val view = host.createView(this, id, mgr.getAppWidgetInfo(id))
             placed += "${names[kind]} ${w}x${h}" to view
             val box = FrameLayout(this)
-            if (kind == 4) box.setBackgroundResource(if (ids.size % 2 == 0) tw.rcj811.yunweather.R.drawable.scene_fog else tw.rcj811.yunweather.R.drawable.scene_clear_day)   // stand-in wallpapers
+            if (kind >= 4) box.setBackgroundResource(if (ids.size % 2 == 0) tw.rcj811.yunweather.R.drawable.scene_fog else tw.rcj811.yunweather.R.drawable.scene_clear_day)   // stand-in wallpapers
             box.addView(view, FrameLayout.LayoutParams(dp(w.toFloat()), dp(h.toFloat())))
             view.pivotX = 0f; view.pivotY = 0f; view.scaleX = s; view.scaleY = s
             col.addView(box, LinearLayout.LayoutParams(dp(w * s), dp(h * s)))

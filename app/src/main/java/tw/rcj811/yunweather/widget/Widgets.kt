@@ -39,15 +39,18 @@ class HourlyWidget : BaseWidget()
 class LargeWidget : BaseWidget()
 
 /** 透明時鐘：鬧鐘一改就跟著更新 */
-class ClearWidget : BaseWidget() {
+open class ClearWidget : BaseWidget() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) WidgetUpdater.updateKind(context, 4)
+        if (intent.action == android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) WidgetUpdater.updateKind(context, WidgetUpdater.kindOf(this))
         else super.onReceive(context, intent)
     }
 }
 
+/** 透明時鐘的黑字版，給淺色桌布用 */
+class ClearDarkWidget : ClearWidget()
+
 object WidgetUpdater {
-    private val providers = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java, ClearWidget::class.java)
+    private val providers = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java, ClearWidget::class.java, ClearDarkWidget::class.java)
     const val FRAMES = 12
 
     /** 測試用：顯示極端資料（長地名、負溫、100% 降雨） */
@@ -57,6 +60,7 @@ object WidgetUpdater {
         is ClockWidget -> 1
         is HourlyWidget -> 2
         is LargeWidget -> 3
+        is ClearDarkWidget -> 5      // before ClearWidget: it is a subclass
         is ClearWidget -> 4
         else -> 0
     }
@@ -111,9 +115,9 @@ object WidgetUpdater {
         )
     }
 
-    /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張 4=透明時鐘；widthDp/heightDp 為小工具實際大小（0 = 未知，用預設） */
+    /** kind: 0=小方塊 1=時鐘 2=逐時 3=大張 4=透明時鐘白字 5=透明時鐘黑字；widthDp/heightDp 為小工具實際大小（0 = 未知，用預設） */
     fun buildFor(ctx: Context, kind: Int, widthDp: Float = 0f, heightDp: Float = 0f): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, if (kind == 4) R.layout.widget_clear else R.layout.widget_base)
+        val rv = RemoteViews(ctx.packageName, when (kind) { 4 -> R.layout.widget_clear; 5 -> R.layout.widget_clear_dark; else -> R.layout.widget_base })
         val (city, w) = Repository.primary(ctx)
         val user = AppSettings(ctx).widgetScale.coerceIn(0.6f, 1.8f)
 
@@ -123,7 +127,7 @@ object WidgetUpdater {
         )
         rv.setOnClickPendingIntent(R.id.root, open)
 
-        if (kind == 4) {   // no background, the clock is always visible
+        if (kind == 4 || kind == 5) {   // no background, the clock is always visible
             val info = if (stress) ClearInfo.STRESS else ClearInfo.read(ctx)
             rv.setImageViewBitmap(R.id.overlay, WidgetRenderer.render(ctx, kind, widthDp, heightDp, dataFor(w, city.name), user, info).bitmap)
             return rv

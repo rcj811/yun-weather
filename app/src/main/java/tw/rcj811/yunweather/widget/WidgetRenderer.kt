@@ -47,14 +47,16 @@ object WidgetRenderer {
     const val KIND_HOURLY = 2
     const val KIND_LARGE = 3
     const val KIND_CLEAR = 4
+    const val KIND_CLEAR_DARK = 5
 
-    private val defaultSize = arrayOf(floatArrayOf(160f, 160f), floatArrayOf(330f, 160f), floatArrayOf(330f, 85f), floatArrayOf(330f, 330f), floatArrayOf(330f, 190f))
+    private val defaultSize = arrayOf(floatArrayOf(160f, 160f), floatArrayOf(330f, 160f), floatArrayOf(330f, 85f), floatArrayOf(330f, 330f), floatArrayOf(330f, 190f), floatArrayOf(330f, 190f))
     private const val MAX_BITMAP_PX = 1_100_000f   // keep well under the launcher's RemoteViews memory limit
 
     private val tfReg: Typeface = Typeface.DEFAULT
     private val tfLight: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     private val tfMed: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
+    private const val INK = 0xFF111111.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val SOFT = 0xE6FFFFFF.toInt()
     private const val BLUE = 0xFFD2E8FF.toInt()
@@ -122,7 +124,7 @@ object WidgetRenderer {
         val bmp = Bitmap.createBitmap(max(1, (w * pxPerDp).toInt()), max(1, (h * pxPerDp).toInt()), Bitmap.Config.ARGB_8888)
 
         var clock = ClockMode.NONE
-        val b: Builder = if (kind == KIND_CLEAR) {
+        val b: Builder = if (kind == KIND_CLEAR || kind == KIND_CLEAR_DARK) {
             clock = ClockMode.CLEAR
             clear(w, h, data, info, userScale)
         } else if (data == null) emptyLayout(w, h) else {
@@ -144,7 +146,8 @@ object WidgetRenderer {
             res.first
         }
         if (checking) check(b, kind, w, h, clock)
-        draw(ctx, Canvas(bmp), b, pxPerDp, if (kind == KIND_CLEAR) 0xE6000000.toInt() else 0x99000000.toInt())
+        val dark = kind == KIND_CLEAR_DARK
+        draw(ctx, Canvas(bmp), b, pxPerDp, if (dark) 0xB3FFFFFF.toInt() else if (kind == KIND_CLEAR) 0xE6000000.toInt() else 0x99000000.toInt(), dark)
         return Rendered(bmp, clock)
     }
 
@@ -176,32 +179,33 @@ object WidgetRenderer {
         }
     }
 
-    private fun draw(ctx: Context, c: Canvas, b: Builder, scale: Float, shadow: Int) {
+    private fun draw(ctx: Context, c: Canvas, b: Builder, scale: Float, shadow: Int, dark: Boolean) {
         c.scale(scale, scale)
         val p = Paint(TEXT_FLAGS).apply { hinting = Paint.HINTING_OFF }
         val ip = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         for (op in b.ops) when (op) {
             is Op.T -> {
-                p.typeface = op.tf; p.textSize = op.size; p.textAlign = op.align; p.color = op.color
-                p.setShadowLayer(max(2f, op.size * 0.12f), 0f, max(0.6f, op.size * 0.03f), shadow)
+                p.typeface = op.tf; p.textSize = op.size; p.textAlign = op.align; p.color = if (dark) INK else op.color
+                p.setShadowLayer(max(2f, op.size * 0.12f), 0f, if (dark) 0f else max(0.6f, op.size * 0.03f), shadow)
                 c.drawText(op.text, op.x, op.base, p)
             }
-            is Op.I -> icons(ctx, op.res)?.let { c.drawBitmap(it, null, op.r, ip) }
+            is Op.I -> icons(ctx, op.res, dark)?.let { c.drawBitmap(it, null, op.r, ip) }
             is Op.P -> { p.clearShadowLayer(); p.color = op.color; c.drawRoundRect(op.r, op.radius, op.radius, p) }
         }
     }
 
     private val iconCache = HashMap<Int, Bitmap>()
-    private fun icons(ctx: Context, res: Int): Bitmap? = iconCache.getOrPut(res) {
+    private fun icons(ctx: Context, res: Int, dark: Boolean): Bitmap? = iconCache.getOrPut(if (dark) -res else res) {
         BitmapFactory.decodeResource(ctx.resources, res) ?: ctx.getDrawable(res)?.let { d ->   // small line icons are vectors: add a soft shadow
             val n = 96
             val shape = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+            if (dark) d.mutate().setTint(INK)
             d.setBounds(6, 6, n - 6, n - 6); d.draw(Canvas(shape))
             val out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
             val off = IntArray(2)
             val glow = shape.extractAlpha(Paint().apply { maskFilter = android.graphics.BlurMaskFilter(5f, android.graphics.BlurMaskFilter.Blur.NORMAL) }, off)
             Canvas(out).apply {
-                drawBitmap(glow, off[0].toFloat(), off[1] + 2f, Paint().apply { color = 0xB0000000.toInt() })
+                drawBitmap(glow, off[0].toFloat(), off[1] + (if (dark) 0f else 2f), Paint().apply { color = if (dark) 0xB3FFFFFF.toInt() else 0xB0000000.toInt() })
                 drawBitmap(shape, 0f, 0f, null)
             }
             out
