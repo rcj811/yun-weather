@@ -52,10 +52,6 @@ class ClearDarkWidget : ClearWidget()
 object WidgetUpdater {
     private val providers = listOf(SmallWidget::class.java, ClockWidget::class.java, HourlyWidget::class.java, LargeWidget::class.java, ClearWidget::class.java, ClearDarkWidget::class.java)
     const val FRAMES = 12
-    private val panels = intArrayOf(
-        R.drawable.w_panel_light_1, R.drawable.w_panel_light_2, R.drawable.w_panel_light_3,
-        R.drawable.w_panel_dark_1, R.drawable.w_panel_dark_2, R.drawable.w_panel_dark_3,
-    )
 
     /** 測試用：顯示極端資料（長地名、負溫、100% 降雨） */
     @Volatile var stress = false
@@ -141,12 +137,13 @@ object WidgetUpdater {
                 if (ih <= 30f) ih = 190f
                 val px = minOf(12f, iw * 0.04f); val py = minOf(10f, ih * 0.06f)
                 val den = ctx.resources.displayMetrics.density
-                rv.setInt(R.id.root, "setBackgroundResource", panels[(if (black) 0 else 3) + panel - 1])
-                rv.setViewPadding(R.id.root, (px * den).toInt(), (py * den).toInt(), (px * den).toInt(), (py * den).toInt())
+                rv.setViewVisibility(R.id.panel, View.VISIBLE)
+                rv.setInt(R.id.panel, "setImageAlpha", panel * 255 / 100)
+                rv.setViewPadding(R.id.content, (px * den).toInt(), (py * den).toInt(), (px * den).toInt(), (py * den).toInt())
                 iw -= 2 * px; ih -= 2 * py
             } else {           // launchers reuse the old view: clear what an earlier setting left behind
-                rv.setInt(R.id.root, "setBackgroundResource", 0)
-                rv.setViewPadding(R.id.root, 0, 0, 0, 0)
+                rv.setViewVisibility(R.id.panel, View.GONE)
+                rv.setViewPadding(R.id.content, 0, 0, 0, 0)
             }
             rv.setImageViewBitmap(R.id.overlay, WidgetRenderer.render(ctx, kind, iw, ih, dataFor(w, city.name), user, info).bitmap)
             return rv

@@ -114,11 +114,16 @@ class AppSettings(ctx: Context) {
     var notifyMorning: Boolean get() = b("notifyMorning", true); set(v) = set("notifyMorning", v)
     var animations: Boolean get() = b("anim", true); set(v) = set("anim", v)
     var askedPermissions: Boolean get() = b("asked", false); set(v) = set("asked", v)
-    /** 透明時鐘字後面的半透明底板：0 無、1 淡、2 中、3 濃。黑字版預設中，白字版預設無 */
-    fun clearPanel(blackText: Boolean): Int = p.getInt(if (blackText) "panel_black" else "panel_white", if (blackText) 2 else 0).coerceIn(0, 3)
-    fun setClearPanel(blackText: Boolean, v: Int) = p.edit().putInt(if (blackText) "panel_black" else "panel_white", v).apply()
+    /** 透明時鐘字後面的半透明底板，0（全透明）～100（不透明）。黑字版預設 65，白字版預設 0 */
+    fun clearPanel(blackText: Boolean): Int {
+        val k = if (blackText) "black" else "white"
+        val old = p.getInt("panel_$k", -1)          // v1.0.41 stored four steps
+        val def = if (old in 0..3) intArrayOf(0, 45, 65, 86)[old] else if (blackText) 65 else 0
+        return p.getInt("plate_$k", def).coerceIn(0, 100)
+    }
+    fun setClearPanel(blackText: Boolean, v: Int) = p.edit().putInt(if (blackText) "plate_black" else "plate_white", v).apply()
 
-    /** 小工具字體倍率：0.85 小、1.0 標準、1.2 大、1.45 特大 */
+    /** 小工具字體倍率：0.8～1.5，1.0 為標準 */
     var widgetScale: Float
         get() = p.getFloat("wscale", 1.0f)
         set(v) = p.edit().putFloat("wscale", v).apply()

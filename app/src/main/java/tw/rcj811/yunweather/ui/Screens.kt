@@ -1,5 +1,7 @@
 package tw.rcj811.yunweather.ui
 
+import androidx.compose.ui.layout.ContentScale
+import kotlin.math.roundToInt
 import android.widget.FrameLayout
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -235,40 +237,17 @@ fun SettingsScreen(onBack: () -> Unit, onWidgets: () -> Unit, onCheckUpdate: () 
             Section("顯示")
             SwitchRow("動態圖卡", "下雨、下雪、陽光等動畫（關閉可省電）", anim) { anim = it; s.animations = it }
             Section("桌面小工具")
-            var wscale by remember { mutableStateOf(s.widgetScale) }
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text("小工具字體大小", color = Color.White, fontSize = 16.sp)
-                Text("字也會跟著小工具拉大而自動變大", color = Soft, fontSize = 12.sp)
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("小" to 0.85f, "標準" to 1.0f, "大" to 1.2f, "特大" to 1.45f).forEach { (label, v) ->
-                        val sel = kotlin.math.abs(wscale - v) < 0.01f
-                        Text(
-                            label, color = if (sel) Color(0xFF0B1220) else Color.White, fontSize = 15.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                                .background(if (sel) Color(0xFF8EC5FF) else Color.White.copy(alpha = 0.08f))
-                                .clickable { wscale = v; s.widgetScale = v; WidgetUpdater.updateAll(ctx) }
-                                .padding(horizontal = 18.dp, vertical = 9.dp),
-                        )
-                    }
-                }
-            }
+            var wscale by remember { mutableStateOf(s.widgetScale.coerceIn(0.8f, 1.5f)) }
+            SliderRow("小工具字體大小", "字也會跟著小工具拉大而自動變大", wscale * 100, 80f..150f, "小", "大", {
+                s.widgetScale = wscale; WidgetUpdater.updateAll(ctx)
+            }) { wscale = it / 100f }
             listOf(true, false).forEach { black ->
-                var panel by remember { mutableStateOf(s.clearPanel(black)) }
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    Text(if (black) "透明時鐘（黑字）的底板" else "透明時鐘（白字）的底板", color = Color.White, fontSize = 16.sp)
-                    Text(if (black) "字後面墊一層半透明白色，桌布花也看得清楚" else "字後面墊一層半透明黑色，桌布花也看得清楚", color = Soft, fontSize = 12.sp)
-                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("無", "淡", "中", "濃").forEachIndexed { v, label ->
-                            Text(
-                                label, color = if (panel == v) Color(0xFF0B1220) else Color.White, fontSize = 15.sp,
-                                modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                                    .background(if (panel == v) Color(0xFF8EC5FF) else Color.White.copy(alpha = 0.08f))
-                                    .clickable { panel = v; s.setClearPanel(black, v); WidgetUpdater.updateAll(ctx) }
-                                    .padding(horizontal = 18.dp, vertical = 9.dp),
-                            )
-                        }
-                    }
-                }
+                var panel by remember { mutableStateOf(s.clearPanel(black).toFloat()) }
+                SliderRow(
+                    if (black) "透明時鐘（黑字）的底板" else "透明時鐘（白字）的底板", "左右拖拉，下面會即時預覽", panel, 0f..100f, "透明", "最濃",
+                    { s.setClearPanel(black, panel.roundToInt()); WidgetUpdater.updateAll(ctx) },
+                ) { panel = it }
+                PlatePreview(black, panel / 100f)
             }
             Row(Modifier.fillMaxWidth().clickable(onClick = onWidgets).padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Column {
@@ -331,6 +310,49 @@ fun WidgetPreviewScreen(onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(30.dp))
+        }
+    }
+}
+
+/** 拖拉條：拖的時候只改畫面，放開才存檔並更新桌面小工具 */
+@Composable
+private fun SliderRow(
+    title: String, sub: String, value: Float, range: ClosedFloatingPointRange<Float>, low: String, high: String,
+    onDone: () -> Unit, onChange: (Float) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text("${value.roundToInt()}%", color = Color(0xFF8EC5FF), fontSize = 18.sp, maxLines = 1, softWrap = false)
+        }
+        Text(sub, color = Soft, fontSize = 12.sp)
+        androidx.compose.material3.Slider(
+            value = value, onValueChange = { onChange(it.roundToInt().toFloat()) }, onValueChangeFinished = onDone, valueRange = range,
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = Color(0xFF8EC5FF), activeTrackColor = Color(0xFF8EC5FF), inactiveTrackColor = Color.White.copy(alpha = 0.15f),
+            ),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(low, color = Soft, fontSize = 12.sp)
+            Text(high, color = Soft, fontSize = 12.sp)
+        }
+    }
+}
+
+/** 底板深淺的即時預覽，背景故意用明暗交錯的圖 */
+@Composable
+private fun PlatePreview(black: Boolean, alpha: Float) {
+    val ink = if (black) Color(0xFF111111) else Color.White
+    Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(104.dp).clip(RoundedCornerShape(16.dp))) {
+        Image(painterResource(tw.rcj811.yunweather.R.drawable.scene_snow), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Row(
+            Modifier.fillMaxSize().padding(10.dp).clip(RoundedCornerShape(18.dp))
+                .background((if (black) Color.White else Color(0xFF0B1018)).copy(alpha = alpha)).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("12:03", color = ink, fontSize = 38.sp, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+            Image(painterResource(tw.rcj811.yunweather.R.drawable.ic_w_sun_cloud), null, Modifier.size(44.dp))
+            Text(" 25°", color = ink, fontSize = 26.sp, maxLines = 1, softWrap = false)
         }
     }
 }

@@ -89,6 +89,7 @@ adb shell cmd locale set-app-locales $PKG --user 0 --locales en-US
 widgetpass english --ez stress true
 adb shell cmd locale set-app-locales $PKG --user 0 --locales zh-TW
 start --es screen settings; sleep 9; shot 30_settings
+adb shell settings put system font_scale 1.3; start --es screen settings; sleep 5; adb shell input swipe 540 1900 540 600 700; sleep 2; shot 31_settings_sliders; adb shell input swipe 540 1900 540 1100 700; sleep 2; shot 32_settings_sliders; adb shell settings put system font_scale 1.0
 start --es screen cities; sleep 9; shot 31_cities
 
 # 實際跑一次背景更新工作（含小工具更新）

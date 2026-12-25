@@ -47,7 +47,7 @@ class WidgetHostTestActivity : Activity() {
         val settings = AppSettings(this)
         oldScale = settings.widgetScale
         oldPanel = settings.clearPanel(false)
-        settings.setClearPanel(false, if (WidgetUpdater.stress) 2 else 0)
+        settings.setClearPanel(false, if (WidgetUpdater.stress) 65 else 0)
         settings.widgetScale = intent.getFloatExtra("wscale", 0f).takeIf { it > 0f } ?: 1f
 
         host = AppWidgetHost(this, 7071)
