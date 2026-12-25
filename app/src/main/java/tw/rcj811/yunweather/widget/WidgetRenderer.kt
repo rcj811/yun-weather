@@ -126,7 +126,7 @@ object WidgetRenderer {
         var clock = ClockMode.NONE
         val b: Builder = if (kind == KIND_CLEAR || kind == KIND_CLEAR_DARK) {
             clock = ClockMode.CLEAR
-            clear(w, h, data, info, userScale)
+            clear(w, h, data, info, userScale, if (kind == KIND_CLEAR_DARK) tfMed else tfReg)   // black strokes look thinner: use a heavier weight
         } else if (data == null) emptyLayout(w, h) else {
             // shrink everything together until it fits
             fun layout(f: Float): Pair<Builder, ClockMode> = when (kind) {
@@ -333,7 +333,7 @@ object WidgetRenderer {
 
     // ---------------------------------------------------------------- 透明時鐘
     // time and date are system clocks in widget_clear.xml (time 21–66 %, date 60–72 % of the height); keep in step with it
-    private fun clear(w: Float, h: Float, d: WData?, info: ClearInfo?, f: Float): Builder {
+    private fun clear(w: Float, h: Float, d: WData?, info: ClearInfo?, f: Float, reg: Typeface): Builder {
         val b = Builder()
         val x0 = w * 0.03f
         val x1 = w * 0.97f
@@ -348,22 +348,22 @@ object WidgetRenderer {
             b.text(city, x0, base(h * 0.01f, cs, tfMed), cs, tfMed, maxW = leftW)
         }
         if (info != null && info.holiday.isNotEmpty()) {
-            val s = fit(info.holiday, leftW, s0 * 0.92f, 5f, tfReg)
-            b.text(info.holiday, x0, base(h * 0.135f, s, tfReg), s, tfReg, maxW = leftW)
+            val s = fit(info.holiday, leftW, s0 * 0.92f, 5f, reg)
+            b.text(info.holiday, x0, base(h * 0.135f, s, reg), s, reg, maxW = leftW)
         }
         if (info != null && info.alarm.isNotEmpty()) {
             val maxW = w * 0.33f
             var s = s0
-            while (s > 5f && width(info.alarm, s, tfReg) + s * 1.45f > maxW) s *= 0.97f
-            val bl = base(h * 0.01f, s, tfReg)
-            b.text(info.alarm, x1, bl, s, tfReg, Paint.Align.RIGHT)
+            while (s > 5f && width(info.alarm, s, reg) + s * 1.45f > maxW) s *= 0.97f
+            val bl = base(h * 0.01f, s, reg)
+            b.text(info.alarm, x1, bl, s, reg, Paint.Align.RIGHT)
             val i = s * 1.15f
-            b.icon(R.drawable.ic_i_alarm, x1 - width(info.alarm, s, tfReg) - s * 1.4f, bl - s * 0.36f - i / 2, i)
+            b.icon(R.drawable.ic_i_alarm, x1 - width(info.alarm, s, reg) - s * 1.4f, bl - s * 0.36f - i / 2, i)
         }
 
         val line = if (d == null) "點我更新天氣" else d.cond + (if (d.feels.isNotEmpty()) " 體感${d.feels}" else "") + (if (d.pop > 0) " " + popText(d.pop) else "")
-        val ls = fit(line, leftW, s0, 5f, tfReg)
-        b.text(line, x0, base(h * 0.735f, ls, tfReg), ls, tfReg, maxW = leftW)
+        val ls = fit(line, leftW, s0, 5f, reg)
+        b.text(line, x0, base(h * 0.735f, ls, reg), ls, reg, maxW = leftW)
 
         if (d != null) {
             // right column: icon, temperature, high over low
@@ -372,29 +372,29 @@ object WidgetRenderer {
             val iconS = min(h * 0.44f, colW * 0.95f)
             b.icon(d.icon, cx - iconS / 2, h * 0.61f - iconS, iconS)
             var ts = min(h * 0.155f * f, h * 0.20f)
-            fun side(t: Float) = max(width(d.hi, t * 0.52f, tfReg), width(d.lo, t * 0.52f, tfReg))
-            while (ts > 8f && width(d.temp, ts, tfReg) + ts * 0.18f + side(ts) > colW) ts *= 0.97f
-            val total = width(d.temp, ts, tfReg) + ts * 0.18f + side(ts)
+            fun side(t: Float) = max(width(d.hi, t * 0.52f, reg), width(d.lo, t * 0.52f, reg))
+            while (ts > 8f && width(d.temp, ts, reg) + ts * 0.18f + side(ts) > colW) ts *= 0.97f
+            val total = width(d.temp, ts, reg) + ts * 0.18f + side(ts)
             val left = cx - total / 2
             val mid = h * 0.735f
-            b.text(d.temp, left, mid + ts * 0.36f, ts, tfReg)
-            b.text(d.hi, left + total, mid - ts * 0.09f, ts * 0.52f, tfReg, Paint.Align.RIGHT)
-            b.text(d.lo, left + total, mid + ts * 0.50f, ts * 0.52f, tfReg, Paint.Align.RIGHT)
+            b.text(d.temp, left, mid + ts * 0.36f, ts, reg)
+            b.text(d.hi, left + total, mid - ts * 0.09f, ts * 0.52f, reg, Paint.Align.RIGHT)
+            b.text(d.lo, left + total, mid + ts * 0.50f, ts * 0.52f, reg, Paint.Align.RIGHT)
         }
 
         // device line
         val items = if (info == null) emptyList() else listOf(R.drawable.ic_i_storage to info.storage, R.drawable.ic_i_memory to info.memory, R.drawable.ic_i_thermo to info.battery).filter { it.second.isNotEmpty() }
         if (items.isNotEmpty()) {
             var s = s0 * 0.88f
-            fun len(t: Float) = items.sumOf { (width(it.second, t, tfReg) + t * 1.45f).toDouble() }.toFloat() + t * 0.8f * (items.size - 1)
+            fun len(t: Float) = items.sumOf { (width(it.second, t, reg) + t * 1.45f).toDouble() }.toFloat() + t * 0.8f * (items.size - 1)
             while (s > 5f && len(s) > x1 - x0) s *= 0.97f
-            val bl = base(h * 0.865f, s, tfReg)
+            val bl = base(h * 0.865f, s, reg)
             var x = x0
             for ((ic, t) in items) {
                 val i = s * 1.2f
                 b.icon(ic, x, bl - s * 0.36f - i / 2, i)
-                b.text(t, x + s * 1.45f, bl, s, tfReg)
-                x += s * 1.45f + width(t, s, tfReg) + s * 0.8f
+                b.text(t, x + s * 1.45f, bl, s, reg)
+                x += s * 1.45f + width(t, s, reg) + s * 0.8f
             }
         }
         return b

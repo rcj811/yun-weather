@@ -252,6 +252,24 @@ fun SettingsScreen(onBack: () -> Unit, onWidgets: () -> Unit, onCheckUpdate: () 
                     }
                 }
             }
+            listOf(true, false).forEach { black ->
+                var panel by remember { mutableStateOf(s.clearPanel(black)) }
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Text(if (black) "透明時鐘（黑字）的底板" else "透明時鐘（白字）的底板", color = Color.White, fontSize = 16.sp)
+                    Text(if (black) "字後面墊一層半透明白色，桌布花也看得清楚" else "字後面墊一層半透明黑色，桌布花也看得清楚", color = Soft, fontSize = 12.sp)
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("無", "淡", "中", "濃").forEachIndexed { v, label ->
+                            Text(
+                                label, color = if (panel == v) Color(0xFF0B1220) else Color.White, fontSize = 15.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(20.dp))
+                                    .background(if (panel == v) Color(0xFF8EC5FF) else Color.White.copy(alpha = 0.08f))
+                                    .clickable { panel = v; s.setClearPanel(black, v); WidgetUpdater.updateAll(ctx) }
+                                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                            )
+                        }
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth().clickable(onClick = onWidgets).padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Column {
                     Text("預覽小工具", color = Color.White, fontSize = 16.sp)

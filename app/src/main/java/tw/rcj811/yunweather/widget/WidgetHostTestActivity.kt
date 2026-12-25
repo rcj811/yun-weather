@@ -20,6 +20,7 @@ import tw.rcj811.yunweather.data.AppSettings
 class WidgetHostTestActivity : Activity() {
     private lateinit var host: AppWidgetHost
     private val ids = mutableListOf<Int>()
+    private var oldPanel = 0
     private val placed = mutableListOf<Pair<String, android.view.View>>()
     private var oldScale = 1f
 
@@ -45,6 +46,8 @@ class WidgetHostTestActivity : Activity() {
         WidgetUpdater.stress = intent.getBooleanExtra("stress", false)
         val settings = AppSettings(this)
         oldScale = settings.widgetScale
+        oldPanel = settings.clearPanel(false)
+        settings.setClearPanel(false, if (WidgetUpdater.stress) 2 else 0)
         settings.widgetScale = intent.getFloatExtra("wscale", 0f).takeIf { it > 0f } ?: 1f
 
         host = AppWidgetHost(this, 7071)
@@ -117,6 +120,7 @@ class WidgetHostTestActivity : Activity() {
         WidgetUpdater.stress = false
         WidgetRenderer.checking = false
         AppSettings(this).widgetScale = oldScale
+        AppSettings(this).setClearPanel(false, oldPanel)
         WidgetUpdater.updateAll(this)
         super.onDestroy()
     }
